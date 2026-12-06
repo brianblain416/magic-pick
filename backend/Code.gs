@@ -196,7 +196,15 @@ function cleanPlaylist_(d) {
       .map(t => ({ id: String(t.id), mon: t.mon !== false, name: clean_(t.name, 40) }));
     if (takes.length) songs[k] = takes;
   });
-  return { songs };
+  // how each song plays on the home page: Track, Vocal, Guitar OD, Guitar loop (and how many times), Dialogue
+  const opts = {}, os = d && typeof d === 'object' && d.opts && typeof d.opts === 'object' ? d.opts : {};
+  Object.keys(os).slice(0, 80).forEach(k => {
+    const o = os[k]; if (!/^[12]-\d{2}$/.test(k) || !o || typeof o !== 'object') return;
+    const n = Number(o.loopN);
+    opts[k] = { track: o.track !== false, vocal: o.vocal !== false, gtr: o.gtr !== false, loop: o.loop === true,
+      loopN: [0, 1, 2, 3, 4, 6, 8, 12, 16].indexOf(n) >= 0 ? n : 4, dlg: o.dlg !== false };
+  });
+  return { songs, opts };
 }
 function publicPlaylist_(p, me) {
   let data = { songs: {} }; try { data = JSON.parse(p.data); } catch (e) {}

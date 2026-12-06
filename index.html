@@ -257,29 +257,69 @@ button.primary:hover:not(:disabled) { background: #5cffd0; }
 /* paid-subscriber sign-in screen: the player stays hidden until the library says this device may use it */
 body.locked:not(.listen):not(.arec) > main.wrap { display: none; }
 body:not(.locked) > #gate, body.listen > #gate, body.audition > #gate { display: none; }
-/* landing: the first page for everyone, subscribers too; Play takes them into the pared-down listening player,
-   and subscribers also get a button into the full player (?player) */
+/* home: the first page for everyone. A menu bar (act, song, transport, Work area, Login), the playlist,
+   and one row of checkboxes per song saying how that song plays. Work area opens the full player. */
 #landing { display: none; }
 body.landing > #landing { display: grid; }
 body.landing > #gate, body.landing > main.wrap { display: none !important; }
-#landing { max-width: 600px; margin: 6vh auto 40px; padding: 0 16px; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-#landing .lpEye { margin: 0; font-size: 16px; line-height: 1.4; letter-spacing: .08em; text-transform: uppercase; text-wrap: balance; color: var(--muted); }
-@media (max-width: 640px) { #landing .lpEye { font-size: 14px; } }
-#landing h1 { margin: 0; font-size: clamp(34px, 8vw, 48px); }
-#landing .lpTag { margin: 0; font-size: 18px; color: var(--accent); line-height: 1.4; }
-#landing .lpBlurb { margin: 0; color: var(--ink); }
-#landing .lpBtns { display: grid; gap: 10px; margin-top: 8px; }
-#landing .lpBtn { display: grid; gap: 2px; text-align: left; padding: 14px 18px; border-radius: 10px; }
-#landing .lpBtn b { font-size: 19px; }
-#landing .lpBtn span { font-size: 14px; color: var(--muted); }
-#landing .lpBtn.primary span { color: inherit; opacity: .8; }
-#landing #lpFull { display: none; }
-body.member #landing #lpFull, body:not(.locked) #landing #lpFull { display: grid; }
-#landing .lpLinks { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 10px 0 0; font-size: 14px; width: max-content; }
-@media (max-width: 1099px) { #landing .lpLinks { width: auto; } }
-#landing .lpLinks a { color: var(--accent); white-space: nowrap; }
-#landing .lpLinks a + a::before { content: "·"; display: inline-block; padding: 0 10px; color: var(--muted); text-decoration: none; }
-@media (max-width: 640px) { #landing .lpLinks { display: grid; gap: 8px; font-size: 15px; } #landing .lpLinks a + a::before { content: none; } #landing .lpLinks a { white-space: normal; } }
+#landing { gap: 0; grid-template-columns: minmax(0, 1fr); padding-bottom: 40px; }
+.hbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 16px; background: var(--ctl); border-bottom: 1px solid var(--line); }
+.hbar .seg button { font-size: 15px; font-weight: 700; padding: 6px 12px; }
+.hnow { flex: 1 1 180px; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.hnow .hnum { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hnow b { font-size: 18px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hnow .hstage { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.hbar button { padding: 6px 12px; }
+.hbar #hPlay { min-width: 84px; }
+.hbar .hsp { width: 1px; height: 24px; background: var(--line); }
+.hbar #hWork[aria-disabled="true"] { opacity: .75; }
+.hprog { height: 3px; background: var(--well); }
+.hprog i { display: block; height: 100%; width: 0; background: var(--accent); }
+.hbody { width: 100%; max-width: 920px; margin: 0 auto; padding: 0 16px; display: grid; gap: 14px; box-sizing: border-box; }
+.hhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 22px; }
+.hhead h1 { margin: 0 12px 0 0; font-size: clamp(30px, 7vw, 42px); flex: 1 1 100%; }
+.hhead select { font-size: 16px; padding: 7px 10px; min-width: 220px; max-width: 100%; }
+.hhead #hSave:disabled { background: var(--bg); color: var(--muted); border-color: var(--line); }
+.hhead .note { flex: 1 1 100%; min-height: 1.5em; }
+.hwrap { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.hgrid { width: 100%; border-collapse: collapse; font-size: 15px; }
+.hgrid th { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); text-align: center; padding: 10px 6px 8px; vertical-align: bottom; white-space: nowrap; }
+.hgrid th.hsong { text-align: left; padding-left: 12px; }
+.hgrid th label { display: grid; justify-items: center; gap: 4px; cursor: pointer; }
+.hgrid th .hs { display: none; }
+.hgrid td { text-align: center; padding: 6px; border-top: 1px solid var(--line); }
+.hgrid td.hsong { text-align: left; padding-left: 12px; width: 100%; }
+.hgrid .hsong button { background: none; border: 0; padding: 4px 0; text-align: left; font-size: 16px; font-weight: 700; color: var(--ink); }
+.hgrid .hsong button:hover { color: var(--accent); }
+.hgrid .hsong .n { display: inline-block; width: 26px; font-size: 13px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hgrid .hsong small { display: block; margin-left: 26px; font-size: 12px; color: var(--muted); }
+.hgrid tr.cur td { background: var(--bg); }
+.hgrid tr.cur .hsong button { color: var(--accent); }
+.hgrid input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; margin: 0; vertical-align: middle; }
+.hgrid input[type=checkbox]:disabled { cursor: default; opacity: .3; }
+.hgrid .hloop { display: inline-flex; align-items: center; gap: 6px; }
+.hgrid .hloop select { font-size: 14px; padding: 3px 4px; }
+.hgrid .hloop select:disabled { opacity: .35; }
+.hgrid .gtr { accent-color: var(--solo); }
+@media (max-width: 640px) {
+  .hbar { padding: 8px 10px; gap: 6px 8px; } .hbar .hsp { display: none; }
+  .hnow { order: -1; flex: 1 1 100%; }
+  .hbar button, .hbar .seg button { font-size: 14px; padding: 5px 9px; } .hbar #hPlay { min-width: 70px; }
+  .hgrid th { font-size: 10px; padding: 8px 2px 6px; } .hgrid th .hl { display: none; } .hgrid th .hs { display: inline; }
+  .hgrid th.hsong, .hgrid td.hsong { padding-left: 8px; }
+  .hgrid td { padding: 5px 2px; } .hgrid .hsong small { display: none; } .hgrid .hsong .n { width: 22px; }
+  .hgrid .hsong button { font-size: 14px; line-height: 1.25; }
+  .hgrid .hloop { gap: 3px; } .hgrid .hloop select { font-size: 13px; padding: 2px 1px; }
+}
+.habout { color: var(--ink); }
+.habout summary { cursor: pointer; color: var(--accent); font-size: 15px; }
+.habout p { margin: 10px 0 0; }
+.habout .lpEye { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lpLinks { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 0; font-size: 14px; }
+.lpLinks a { color: var(--accent); white-space: nowrap; }
+.lpLinks a + a::before { content: "·"; display: inline-block; padding: 0 10px; color: var(--muted); text-decoration: none; }
+@media (max-width: 640px) { .lpLinks { display: grid; gap: 8px; font-size: 15px; } .lpLinks a + a::before { content: none; } .lpLinks a { white-space: normal; } }
+#gBack { justify-self: start; }
 /* auditions: sign in, pick a role (or guitar songs), check headphones and mic, then a stripped-down recorder */
 #audition { display: none; }
 body.audition > #audition { display: grid; }
@@ -374,19 +414,47 @@ body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
 </style>
 </head>
 <body class="locked landing">
-<script>try { if (localStorage.getItem("mp_member") === "1") document.body.classList.add("member"); if (/[?&](player|gate|signin|audition)\b/.test(location.search)) document.body.classList.remove("landing"); } catch (e) {}</script>
+<script>try { if (localStorage.getItem("mp_member") === "1") document.body.classList.add("member"); if (/[?&](player|gate|audition|listen)\b/.test(location.search)) document.body.classList.remove("landing"); } catch (e) {}</script>
 <section id="landing" aria-label="The Magic Pick">
-  <p class="lpEye">A 50-year-old stoner rock musical that amazingly foreshadowed the impact of AI on music today.</p>
-  <h1>The Magic Pick</h1>
-  <p class="lpBlurb">Three virtuoso guitarists duel and duet through a story of betrayal, ambition, forgiveness and restoration as the songs weave through rock, folk, blues and even disco and classical, culminating in a return to the simple beauty of old-time country music.</p>
-  <p class="lpBlurb">It opens with Robbie, forlorn and drunk, bemoaning his fate playing in a cover band at a run-down Toronto club and yearning for the wife and kid he left behind in Nova Scotia. She appears backstage with a burned-out, eccentric-looking veteran guitarist who wants to pass along the “Magic Pick”, a device that adds a lot of pyrotechnics (sound and visuals) to a guitar performance.</p>
-  <p class="lpBlurb">Robbie is seduced by the powers of the Magic Pick but soon feels it sucking his energy. He gives it back, restores his marriage and goes back to playing country music. He is last seen playing in a country band at a barn dance.</p>
-  <div class="lpBtns">
-    <button id="lpSongs" class="lpBtn primary"><b>▶︎ Play the songs</b><span>With guide vocals</span></button>
-    <button id="lpShow" class="lpBtn"><b>▶︎ Play the show</b><span>Songs plus placeholder dialogue</span></button>
-    <button id="lpFull" class="lpBtn"><b>Open the full player</b><span>For subscribers: playlists, takes, mixes and recording</span></button>
+  <nav class="hbar" aria-label="Player">
+    <div class="seg" id="hAct" role="group" aria-label="Act">
+      <button data-hact="1" aria-pressed="true">Act 1</button>
+      <button data-hact="2" aria-pressed="false">Act 2</button>
+    </div>
+    <div class="hnow" aria-live="polite"><span class="hnum" id="hNum"></span><b id="hTitle"></b><span class="hstage" id="hStage"></span></div>
+    <button id="hPrev" title="Previous song">Previous</button>
+    <button id="hPlay" class="primary">Play</button>
+    <button id="hNext" title="Next song">Next</button>
+    <span class="hsp" aria-hidden="true"></span>
+    <button id="hWork" title="Recording, takes, MIDI, lyrics and comments (for subscribers)">Work area</button>
+    <button id="hLogin">Login</button>
+  </nav>
+  <div class="hprog" aria-hidden="true"><i id="hFill"></i></div>
+  <div class="hbody">
+    <div class="hhead">
+      <h1>The Magic Pick</h1>
+      <select id="hPl" aria-label="Playlist"></select>
+      <button id="hNew" title="Start a new playlist of your own from the boxes ticked now">New</button>
+      <button id="hRename" title="Rename your playlist">Rename</button>
+      <button id="hSave" class="primary" disabled title="Save the boxes ticked below as your playlist">Save</button>
+      <p class="note" id="hNote"></p>
+    </div>
+    <div class="hwrap">
+      <table class="hgrid" id="hGrid">
+        <thead><tr id="hHead"></tr></thead>
+        <tbody id="hRows"></tbody>
+      </table>
+    </div>
+    <p class="note">Tick how you want each song to play: <b>Track</b> is the band, <b>Vocal</b> the guide vocal (or your playlist's vocal takes), <b>Guitar OD</b> your playlist's guitar overdubs, <b>Guitar loop</b> the band vamping after the song as many times as you pick, and <b>Dialogue</b> the spoken lines around the song. Tap a song's name to play from there. Save to keep it as your playlist.</p>
+    <details class="habout">
+      <summary>About the show</summary>
+      <p class="lpEye">A 50-year-old stoner rock musical that amazingly foreshadowed the impact of AI on music today.</p>
+      <p>Three virtuoso guitarists duel and duet through a story of betrayal, ambition, forgiveness and restoration as the songs weave through rock, folk, blues and even disco and classical, culminating in a return to the simple beauty of old-time country music.</p>
+      <p>It opens with Robbie, forlorn and drunk, bemoaning his fate playing in a cover band at a run-down Toronto club and yearning for the wife and kid he left behind in Nova Scotia. She appears backstage with a burned-out, eccentric-looking veteran guitarist who wants to pass along the “Magic Pick”, a device that adds a lot of pyrotechnics (sound and visuals) to a guitar performance.</p>
+      <p>Robbie is seduced by the powers of the Magic Pick but soon feels it sucking his energy. He gives it back, restores his marriage and goes back to playing country music. He is last seen playing in a country band at a barn dance.</p>
+    </details>
+    <p class="lpLinks"><a href="?audition" id="lpSign">Audition</a><a href="?listen">Lyrics and comments</a><a href="synopsis.html">The Magic Pick Synopsis</a><a href="story.html">The Story of “The Story of the Magic Pick”</a><a href="Magic_Pick_Script.pdf" download="The Magic Pick - Stage Script v22.pdf">Download Script</a></p>
   </div>
-  <p class="lpLinks"><a href="?audition" id="lpSign">Sign in to audition or comment</a><a href="synopsis.html">The Magic Pick Synopsis</a><a href="story.html">The Story of “The Story of the Magic Pick”</a><a href="Magic_Pick_Script.pdf" download="The Magic Pick - Stage Script v22.pdf">Download Script</a></p>
 </section>
 <section id="audition" aria-label="Auditions">
   <p><a href="./" id="auHome">← The Magic Pick</a></p>
@@ -452,7 +520,8 @@ body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
   </div>
 </section>
 <section id="gate" aria-label="Sign in">
-  <h1>Magic Pick Player</h1>
+  <button id="gBack" class="small">← Back to the songs</button>
+  <h1>Log in</h1>
   <p id="gIntro">The player is for paid subscribers of Brian's Substack. Sign in with the email address you subscribe with.</p>
   <label id="gNameBox">Your name, as others will see it (first time only)
     <input id="gName" maxlength="24" autocomplete="nickname" placeholder="e.g. Bill">
@@ -468,7 +537,7 @@ body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
   <div id="auBar"><button class="small" id="auBarBack">← Songs</button><b id="auBarRole"></b><span class="note">Press Play to hear the song first, then Record.</span></div>
   <header class="top">
     <h1>Magic Pick Player</h1>
-    <button id="lsBack" class="small" title="Back to the start page">About the show</button>
+    <button id="lsBack" class="small" title="Back to the start page">← Home</button>
     <div class="seg tabs" role="group" aria-label="Act">
       <button data-act="1" aria-pressed="true">Act 1</button>
       <button data-act="2" aria-pressed="false">Act 2</button>
@@ -753,7 +822,7 @@ function setLocked(on) {
   document.body.classList.toggle("locked", on);
   store.set("mp_member", on ? "0" : "1"); document.body.classList.toggle("member", !on);
   if (on && !was && !LISTEN) stopEverything();
-  if (!on) { stopGateWatch(); return; }
+  if (!on) { stopGateWatch(); if (hFromHome) { goHome(); hNote("You're logged in as " + (me.handle || me.email) + "."); } return; }
   gateMeEmail = me.email || "";
   $("gNote").textContent = gateMeEmail
     ? gateMeEmail + " isn't on the paid subscriber list. If you've just subscribed (or been given a subscription), it can take a day for Brian to update the list. Or sign in with a different email."
@@ -854,6 +923,8 @@ const plEntries = i => { const p = curPL(); return p ? (p.data.songs[songKey(i)]
 const plEntry = (i, id) => plEntries(i).find(e => e.id === id);
 // the takes that sound for song i: ticked, Monitor on, and audible to this person
 function liveTakes(i, kind) {
+  // home page: the song's boxes decide; every take the playlist ticks plays (Monitor is the work area's switch)
+  if (home()) { const o = hOpt(i); return plEntries(i).map(e => takeById(e.id)).filter(t => t && (!kind || t.kind === kind) && (t.kind === "vocal" ? o.track && o.vocal : t.kind === "solo" ? o.gtr : false)); }
   return plEntries(i).filter(e => e.mon).map(e => takeById(e.id)).filter(t => t && (!kind || t.kind === kind));
 }
 function takeName(t, i) { const e = i != null && plEntry(i, t.id); return e && e.name ? e.name : t.handle; }
@@ -865,7 +936,9 @@ function mergePlaylists(remote) {
   let list = PL_LOCAL ? localPLs() : remote.map(p => Object.assign({}, p, { data: { songs: (p.data && p.data.songs) || {} } }));
   pending.forEach(p => { const k = list.findIndex(x => x.id === p.id); if (k >= 0) list[k] = p; else list.push(p); });
   PLAYLISTS = list;
+  PLAYLISTS.forEach(p => { if (!p.data.opts) { const o = keptOpts(p.id); if (o) p.data.opts = o; } });
   if (plId && !curPL()) { plId = ""; store.set("mp_pl", ""); }
+  hLoad(true);
 }
 function nextPLName() {
   const base = me.handle || "My playlist", names = PLAYLISTS.filter(p => p.mine).map(p => p.name.toLowerCase());
@@ -887,7 +960,7 @@ let plNoteT = 0;
 function plNote(t) { $("plNote").textContent = t || ""; clearTimeout(plNoteT); if (t) plNoteT = setTimeout(() => { $("plNote").textContent = ""; }, 9000); }
 // Saves shortly after the last change; one save at a time per playlist.
 function savePL(p) {
-  p._dirty = true; p.updated = new Date().toISOString();
+  p._dirty = true; p.updated = new Date().toISOString(); keepOpts(p);
   if (PL_LOCAL) { p._dirty = false; saveLocalPLs(); return; }
   clearTimeout(p._t); p._t = setTimeout(() => flushPL(p), 700);
 }
@@ -896,14 +969,14 @@ async function flushPL(p) {
   p._saving = true; p._dirty = false;
   try {
     const j = await api("savePlaylist", { id: /^new-/.test(p.id) ? "" : p.id, name: p.name, hidden: !!p.hidden, data: p.data });
-    if (p.id !== j.id) { if (plId === p.id) { plId = j.id; store.set("mp_pl", j.id); } p.id = j.id; renderPlaylists(); }
+    if (p.id !== j.id) { const was = p.id; if (plId === p.id) { plId = j.id; store.set("mp_pl", j.id); } p.id = j.id; keepOpts(p); store.set("mp_plopts_" + was, ""); renderPlaylists(); }
   } catch (e) {
     if (e.message === "unknown_action") { PL_LOCAL = true; saveLocalPLs(); plNote("The takes library can't store playlists yet, so yours are kept in this browser for now."); }
     else { p._dirty = true; plNote("Couldn't save the playlist (" + e.message + "). It will try again with your next change."); }
   } finally { p._saving = false; if (p._dirty && !PL_LOCAL) savePL(p); }
 }
 function setPL(id) {
-  plId = id; store.set("mp_pl", id); takesOpen = -1;
+  plId = id; store.set("mp_pl", id); takesOpen = -1; hLoad();
   renderPlaylists(); onTakesChanged(null);
 }
 function renderPlaylists() {
@@ -911,7 +984,7 @@ function renderPlaylists() {
   const opt = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; return o; };
   sel.append(opt("", "Original"));
   const mine = PLAYLISTS.filter(x => x.mine), others = PLAYLISTS.filter(x => !x.mine);
-  const by = (a, b) => a.name.localeCompare(b.name);
+  const by = (a, b) => String(b.updated || "").localeCompare(String(a.updated || "")) || a.name.localeCompare(b.name);   // most recent first
   if (mine.length) { const g = document.createElement("optgroup"); g.label = "Mine"; mine.sort(by).forEach(x => g.append(opt(x.id, x.name + (x.hidden ? " (hidden)" : "")))); sel.append(g); }
   if (others.length) { const g = document.createElement("optgroup"); g.label = "Everyone's"; others.sort(by).forEach(x => g.append(opt(x.id, x.name + (sameStart(x.name, x.handle) ? "" : " · " + x.handle)))); sel.append(g); }
   sel.value = p ? p.id : "";
@@ -920,6 +993,7 @@ function renderPlaylists() {
   $("plCopy").hidden = !p || own;
   $("plHide").checked = own && !!p.hidden;
   $("plBar").title = PL_LOCAL ? "Playlists are kept in this browser" : "";
+  hPlaylists();
 }
 const sameStart = (name, handle) => String(name).toLowerCase().startsWith(String(handle || "").toLowerCase());
 $("plSel").onchange = () => { setPL($("plSel").value); plNote(""); };
@@ -1249,13 +1323,18 @@ let cur = 0, mix = "bandvox", through = true;
 // Loop length per song: x1 to x16 or until Stop (0), remembered in this browser
 const LOOPN = [1, 2, 3, 4, 6, 8, 12, 16, 0];
 const loopKey = i => "mp_loopn_" + act + "_" + SONGS[i].n;
-function loopN(i) { const v = parseInt(store.get(loopKey(i)), 10); return LOOPN.includes(v) ? v : 4; }
+function loopN(i) { if (home()) return hOpt(i).loopN; const v = parseInt(store.get(loopKey(i)), 10); return LOOPN.includes(v) ? v : 4; }
 function showLoopN() { const el = $("loopN"); if (el) el.value = String(loopN(cur)); }
 let loopPasses = 0;   // Loop only: passes for the loop now playing (0 = until Stop)
 let loopNow = null;   // Loop only: {i, my, nodes} for the loop now playing, so its length can change on the fly
 function setWhat(w) { what = w; store.set("mp_what", w); document.querySelectorAll("#what [data-what]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.what === w))); }
 function setDialogue(on) { dialogueOn = on; store.set("mp_dlg2", on ? "1" : "0"); $("dlgToggle").setAttribute("aria-pressed", String(on)); }
 let phase = "song", playing = false, loopMode = false, plan = null, timer = null, run = 0;
+// On the home page each song carries its own settings (the playlist's ticks); in the full player the buttons apply to every song.
+const home = () => document.body.classList.contains("landing");
+function whatOf(i) { if (!home()) return what; const o = hOpt(i); return o.track ? (o.loop ? "songloop" : "song") : o.loop ? "loop" : "none"; }
+const mixOf = i => home() ? (hOpt(i).vocal ? "bandvox" : "band") : mix;
+const dlgOn = i => home() ? hOpt(i).dlg : dialogueOn;
 let dlg = null; // {i, which, lines, k, until}
 let loopStart = 0;
 
@@ -1271,14 +1350,16 @@ function lineSecs(l) { if (!l.x) return 0.8; const w = (l.x[2] + " " + l.x[1]).s
 function makePlan(i) {
   const s = SONGS[i], spb = 60 / s.bpm, bar = spb * s.meter;
   // guitar takes play where they fit: song takes in Full song, any take in Song + Loop; several play together
+  const w = whatOf(i), H = home();
   const gs = liveTakes(i, "solo").map(t => ({ t, k: takeKind(t) }))
-    .filter(g => what === "songloop" || (what === "song" && (g.k === "song" || g.k === "songloop")));
+    .filter(g => w === "songloop" || (w === "song" && (g.k === "song" || g.k === "songloop")));
   const p = { i, dur: s.dur, spb, bar, takes: gs, vocals: liveTakes(i, "vocal") };
   p.countAt = p.loopAt = s.dur;   // the songs are cut to roll straight into the Loop
-  if (what === "songloop") {
+  if (w === "songloop") {
     const n = Math.max(0, ...gs.filter(g => g.k !== "song").map(g => takePasses(g.t, g.k, s)));
     const L = loopN(i);   // no take: the song's Loop setting (until Stop only when not Play All)
-    p.loopOn = true; p.forever = !n && !L && !through; p.passes = n || L || 2;
+    // home page: the song's own ×N wins (∞ = until Next); full player: a take's length wins
+    p.loopOn = true; p.forever = H ? !L : !n && !L && !through; p.passes = H ? (L || n || 2) : (n || L || 2);
     p.end = s.dur + p.passes * s.loopDur;
   } else p.end = s.dur;
   return p;
@@ -1294,13 +1375,15 @@ function loopLayer(t, buf, k, when, s, from) {
 function stopEverything() { midiStop(false); run++; clearTimeout(timer); stopAll(); playing = false; loopMode = false; }
 
 async function start(i, ph, pos) {
-  if (what === "loop") return playLoop(i);
+  const w = whatOf(i);
+  if (w === "loop" && !home()) return playLoop(i);
   stopEverything(); audio(); const my = run;
   if (i !== cur) { cur = i; renderNow(); }
-  if (ph === "before" && !(dialogueOn && hasDlg(i, "before"))) { ph = "song"; pos = 0; }
-  if (ph === "after" && !(dialogueOn && hasDlg(i, "after"))) return advance(my);
+  if (ph === "before" && !(dlgOn(i) && hasDlg(i, "before"))) { ph = "song"; pos = 0; }
+  if (ph === "song" && w === "none") ph = "after";   // home page: Track and Loop both off, so only the dialogue plays
+  if (ph === "after" && !(dlgOn(i) && hasDlg(i, "after"))) return advance(my);
   phase = ph; ui();
-  if (ph === "song") return playSong(i, pos || 0, my);
+  if (ph === "song") return w === "loop" ? playLoop(i) : playSong(i, pos || 0, my);
   return playDialogue(i, ph, pos || 0, my);
 }
 function advance(my) {
@@ -1309,7 +1392,7 @@ function advance(my) {
   if (through && cur + 1 < SONGS.length) {
     setStatus("Next: " + SONGS[cur + 1].title); phase = "gap";
     timer = setTimeout(() => { if (my === run) start(cur + 1, "before", 0); }, GAP * 1000);
-  } else if (LISTEN && through && act === "1" && ACTS["2"]) {
+  } else if ((LISTEN || home()) && through && act === "1" && ACTS["2"]) {
     setStatus("Next: " + ACTS["2"].title); phase = "gap";
     timer = setTimeout(() => { if (my !== run) return; act = "2"; renderAct(); start(0, "before", 0); }, GAP * 2000);
   } else { setStatus(cur + 1 < SONGS.length ? "Song finished." : "End of " + ACTS[act].title + "."); phase = "song"; showLyrics(); }
@@ -1317,10 +1400,10 @@ function advance(my) {
 
 async function playSong(i, pos, my) {
   audio(); await ctx.resume();
-  const p = makePlan(i), vts = p.vocals, m = vts.length ? "band" : mix;
+  const p = makePlan(i), vts = p.vocals, m = vts.length ? "band" : mixOf(i);
   setStatus("Loading " + SONGS[i].title + "…");
   let song, loopB, takeBs, vocBs, durB = [];
-  const dAt = dialogueOn && dlgAud(i).duringAt;
+  const dAt = dlgOn(i) && dlgAud(i).duringAt;
   // lines that run past the end of the song: the band vamps on the Loop until they finish
   if (dAt && !p.forever) {
     const lens = dlgAud(i).during || [], last = Math.max(...dAt.map((a, k) => a + (lens[k] || 0))) + 0.5;
@@ -1360,7 +1443,7 @@ async function playSong(i, pos, my) {
   if (!p.loopOn && p.dl.length) p.end = Math.max(p.end, p.dl[p.dl.length - 1].end + 0.5);
   plan = Object.assign(p, { start: st }); playing = true; phase = "song"; ui(); setStatus("");
   if (!p.forever) timer = setTimeout(() => { if (my === run) start(i, "after", 0); }, Math.max(0, (st + p.end - ctx.currentTime) * 1000) + 30);
-  if (through && i + 1 < SONGS.length) load(songFile(i + 1, mix), SONGS[i + 1].dur).catch(() => {});
+  if (through && i + 1 < SONGS.length && whatOf(i + 1) !== "none") load(songFile(i + 1, mixOf(i + 1)), SONGS[i + 1].dur).catch(() => {});
 }
 
 async function playDialogue(i, which, k, my) {
@@ -1399,7 +1482,7 @@ function pause() {
   ui(); setStatus("Paused.");
 }
 function resume() {
-  if (what === "loop") return playLoop(cur);
+  if (whatOf(cur) === "loop" && !home()) return playLoop(cur);
   if (phase === "gap") return start(Math.min(cur + 1, SONGS.length - 1), "before", 0);
   if ((phase === "before" || phase === "after") && dlg) return start(cur, phase, dlg.k);
   if (plan && plan.i === cur && plan.paused) return start(cur, "song", plan.paused);
@@ -1419,6 +1502,7 @@ function loopEnd() {
   if (!loopPasses) return;
   timer = setTimeout(() => {
     if (L.my !== run) return;
+    if (home()) { loopMode = false; return start(i, "after", 0); }   // home page: on to the dialogue after, then the next song
     if (through && i + 1 < SONGS.length) return playLoop(i + 1);
     stopEverything(); ui(); setStatus("Loop finished.");
   }, Math.max(0, (end - ctx.currentTime) * 1000) + 30);
@@ -1439,8 +1523,8 @@ async function playLoop(i) {
 
 // ---------------- rendering ----------------
 function setStatus(t) {
-  const L = loopN(cur), p = what === "songloop" ? makePlan(cur) : null;
-  $("status").textContent = t || (what === "loop" ? (L ? "Looping ×" + L + (through ? ", then the next song's Loop." : ".") : "Looping until Stop.")
+  const w = whatOf(cur), L = loopN(cur), p = w === "songloop" ? makePlan(cur) : null;
+  $("status").textContent = t || (w === "loop" ? (L ? "Looping ×" + L + (through ? ", then the next song's Loop." : ".") : "Looping until Stop.")
     : p ? "Song, then the Loop " + (p.forever ? "until Stop." : "×" + p.passes + (through ? ", then the next song." : "."))
     : through ? "Playing all songs." : "Playing this song only.");
 }
@@ -1448,6 +1532,7 @@ function ui() {
   $("play").textContent = playing || loopMode ? "Pause" : "Play";
   $("prev").disabled = cur === 0; $("next").disabled = cur === SONGS.length - 1;
   $("skip").hidden = !(dlg && playing);
+  hUI();
 }
 function renderAct() {
   SONGS = ACTS[act].songs;
@@ -1471,8 +1556,8 @@ function renderNow() {
   const nd = s.dlg.before.length + s.dlg.during.length + s.dlg.after.length, p = makePlan(cur);
   const info = [s.scene, s.singer, s.meter + "/4", Math.round(s.bpm) + " BPM", songBars(s) + " bars"].concat(nd ? [nd + " dialogue lines"] : []).join(" · ");
   // Song + Loop / Loop only: the Loop's length and passes go on the same line as the song info
-  const n = what === "loop" ? loopN(cur) : p.forever ? 0 : p.passes;
-  const lp = what === "song" ? "" : "Loop " + s.loopBars + " bars ×" + (n || "∞");
+  const w = whatOf(cur), n = w === "loop" ? loopN(cur) : p.forever ? 0 : p.passes;
+  const lp = w === "song" || w === "none" ? "" : "Loop " + s.loopBars + " bars ×" + (n || "∞");
   $("npInfo").textContent = "";
   if (lp) { const b = document.createElement("b"); b.textContent = lp; $("npInfo").append(b, " · "); }
   $("npInfo").append(info); $("npInfo").title = (lp ? lp + " · " : "") + info;
@@ -1486,7 +1571,7 @@ function renderNow() {
   $("pos").innerHTML = "<b>Bar 1.1</b> · " + songBars(s) + " bars";
   $("stage").textContent = "Ready"; $("stage").className = "stage";
   if (!$("recPanel").hidden) recLabels();
-  midiRender();
+  midiRender(); hUI();
 }
 function setModeSeg() { document.querySelectorAll(".lyrbar .seg button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.mode === "lyrics") === (lyrMode === "lyrics")))); }
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -1585,7 +1670,7 @@ let loopLit = "";   // which What button is lit for the Loop ("" = none)
 function setIf(el, prop, v) { if (prop === "width") { if (el.style.width !== v) el.style.width = v; } else if (el[prop] !== v) el[prop] = v; }
 let tickIdle = 0;
 function tick() {
-  requestAnimationFrame(tick);
+  requestAnimationFrame(tick); hTick();
   // While stopped, nothing moves: check four times a second instead of every frame.
   if (!playing && !loopMode && rec.state !== "recording" && ++tickIdle % 15) return;
   const s = SONGS[cur], st = $("stage");
@@ -1626,6 +1711,7 @@ function tick() {
 function renderWho() {
   $("whoBar").textContent = me.handle ? "● " + me.handle : ""; $("whoBar").title = me.handle ? "Signed in as " + me.handle : "";
   $("whoSign").hidden = !!me.handle || !BACKEND_URL;
+  hLoginUI();
 }
 function renderSongs() {
   const box = $("songs"); box.innerHTML = "";
@@ -1647,6 +1733,7 @@ function renderSongs() {
   });
   renderTakesPanel();
   if (document.body.classList.contains("recmode")) roToCurrent();
+  hGrid();
 }
 // recording: keep the current song in view in the shrunken running order
 function roToCurrent() { const box = $("songs"), el = box.children[cur]; if (el) box.scrollTop = el.offsetTop - box.offsetTop - 4; }
@@ -2544,22 +2631,219 @@ $("auSend").onclick = async () => {
   } finally { $("auSend").disabled = false; }
 };
 
-// ---- landing page and the listening player ----
-// Anyone with the link can listen: the Original show (guide vocals, no takes), songs only or with the placeholder dialogue.
+// ---- home page: menu bar, playlist, and how each song plays ----
+// Anyone can listen and tick the boxes. Saving them as a playlist (New, Rename, Save) and the Work area
+// need a subscriber login. Each song's boxes live in the playlist as data.opts["1-03"] = {track, vocal, gtr, loop, loopN, dlg}.
+// (var, not let: the player's start-up code asks for a song's settings before this part of the script has run)
+var hOpts = {}, hDirty = false, hFromHome = false, hNoteT = 0;
+const HCOLS = [["track", "Track"], ["vocal", "Vocal"], ["gtr", "Guitar OD"], ["loop", "Guitar loop"], ["dlg", "Dialogue"]];
+const HSHORT = { track: "Track", vocal: "Vox", gtr: "OD", loop: "Loop", dlg: "Dlg" };   // column heads on a phone
+const G_INTRO = $("gIntro").textContent;
+function hOpt(i) {
+  const d = { track: true, vocal: true, gtr: true, loop: false, loopN: 4, dlg: true };
+  return Object.assign(d, (hOpts || {})[key(act, SONGS[i].n)]);
+}
+// a playlist's boxes are also kept in this browser, until the takes library (Code.gs) is updated to store them
+function keepOpts(p) { if (p && p.data && p.data.opts) store.set("mp_plopts_" + p.id, JSON.stringify(p.data.opts)); }
+function keptOpts(id) { try { return JSON.parse(store.get("mp_plopts_" + id) || "null"); } catch (e) { return null; } }
+function hDraft() { try { return JSON.parse(store.get("mp_hdraft") || "null"); } catch (e) { return null; } }
+function hSavedOpts() { const p = curPL(); return p && p.data.opts ? JSON.parse(JSON.stringify(p.data.opts)) : {}; }
+// every song's settings, defaults filled in, so two sets of boxes compare equal however they were stored
+function hNorm(o) {
+  const d = { track: true, vocal: true, gtr: true, loop: false, loopN: 4, dlg: true };
+  return JSON.stringify(["1", "2"].flatMap(a => ACTS[a].songs.map(s => { const x = Object.assign({}, d, (o || {})[key(a, s.n)]); return [x.track, x.vocal, x.gtr, x.loop, x.loopN, x.dlg]; })));
+}
+// the boxes for the playlist showing: unsaved ticks from this browser if there are any, else the playlist's own
+function hLoad(soft) {
+  if (soft && hDirty) { hSaveUI(); return; }   // a refresh from the server keeps unsaved ticks
+  const d = hDraft();
+  hOpts = d && d.pl === (plId || "") ? d.opts || {} : hSavedOpts();
+  hDirty = hNorm(hOpts) !== hNorm(hSavedOpts());
+  if (!hDirty) store.set("mp_hdraft", "");
+  hGrid(); hSaveUI();
+}
+const canSave = () => PL_LOCAL || (!!me.email && !document.body.classList.contains("locked"));
+function hNote(t, keep) { const el = $("hNote"); if (!el) return; el.textContent = t || ""; clearTimeout(hNoteT); if (t && !keep) hNoteT = setTimeout(() => { el.textContent = hDirty ? "Unsaved changes." : ""; }, 9000); }
+function hSaveUI() {
+  const b = $("hSave"); if (!b) return;
+  b.disabled = !hDirty;
+  const p = curPL();
+  b.title = !hDirty ? "Nothing to save" : p && p.mine ? "Save these boxes to “" + p.name + "”" : "Save these boxes as a playlist of your own";
+  if (hDirty && !$("hNote").textContent) $("hNote").textContent = "Unsaved changes.";
+  if (!hDirty && $("hNote").textContent === "Unsaved changes.") $("hNote").textContent = "";
+}
+function hLoginUI() {
+  if (!$("hLogin")) return;
+  $("hLogin").textContent = me.handle ? me.handle + " · Log out" : "Login";
+  $("hLogin").title = me.email ? "Logged in as " + me.email + ". Click to log out." : "Log in to save playlists and use the Work area";
+  $("hWork").setAttribute("aria-disabled", String(!canSave()));
+  const p = curPL(); $("hRename").disabled = canSave() && !(p && p.mine);
+  $("hRename").title = canSave() && !(p && p.mine) ? "Pick one of your own playlists to rename it" : "Rename your playlist";
+}
+function hPlaylists() {
+  const sel = $("hPl"); if (!sel) return;
+  sel.replaceChildren(...Array.from($("plSel").cloneNode(true).childNodes));
+  sel.value = plId || "";
+  if (sel.selectedIndex < 0) sel.value = "";   // a playlist this browser can't see now (logged out): show Original
+  hSaveUI(); hLoginUI();
+}
+const hasAnyDlg = i => { const d = SONGS[i].dlg || {}; return !!((d.before || []).length + (d.during || []).length + (d.after || []).length); };
+const hasGtr = i => plEntries(i).some(e => { const t = takeById(e.id); return t && t.kind === "solo"; });
+function hEnabled(i, o) { return { track: true, vocal: o.track, gtr: hasGtr(i), loop: true, dlg: hasAnyDlg(i) }; }
+const H_OFF = {
+  vocal: "Tick Track first: the vocal plays with the band.",
+  gtr: "No guitar overdubs in this playlist for this song. Add them in the Work area.",
+  dlg: "No dialogue around this song."
+};
+function hGrid() {
+  const head = $("hHead"), body = $("hRows"); if (!head || !SONGS) return;
+  const fa = document.activeElement && head.closest("table").contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+  const rows = SONGS.map((s, i) => { const o = hOpt(i); return { s, i, o, en: hEnabled(i, o) }; });
+  head.replaceChildren(mk("th", "hsong", ACTS[act].title + " · " + SONGS.length + " songs"));
+  HCOLS.forEach(([k, label]) => {
+    const th = mk("th"), lab = mk("label"), cb = document.createElement("input"); cb.type = "checkbox";
+    const on = rows.filter(r => r.en[k]), n = on.filter(r => r.o[k]).length;
+    cb.checked = on.length > 0 && n === on.length; cb.indeterminate = n > 0 && n < on.length; cb.disabled = !on.length;
+    cb.title = "Tick or clear " + label + " for every song"; cb.setAttribute("aria-label", label + " for every song");
+    if (k === "gtr") cb.className = "gtr";
+    cb.onchange = () => hSetAll(k, cb.checked);
+    lab.append(mk("span", "hl", label), mk("span", "hs", HSHORT[k]), cb); th.append(lab); head.append(th);
+  });
+  body.replaceChildren(...rows.map(({ s, i, o, en }) => {
+    const tr = mk("tr", i === cur ? "cur" : ""), td = mk("td", "hsong"), b = mk("button");
+    b.append(mk("span", "n", s.n), s.title); b.title = "Play from " + s.title; b.onclick = () => start(i, "before", 0);
+    td.append(b, mk("small", null, s.singer + " · " + fmtT(s.dur))); tr.append(td);
+    HCOLS.forEach(([k, label]) => {
+      const c = mk("td"), cb = document.createElement("input"); cb.type = "checkbox";
+      cb.checked = !!o[k] && en[k]; cb.disabled = !en[k];
+      cb.setAttribute("aria-label", label + ", " + s.title); cb.title = en[k] ? label + " · " + s.title : H_OFF[k];
+      if (k === "gtr") cb.className = "gtr";
+      cb.onchange = () => { hPut(i, k, cb.checked); hChanged(k, i); };
+      if (k !== "loop") { c.append(cb); tr.append(c); return; }
+      const w = mk("span", "hloop"), sel = document.createElement("select");
+      LOOPN.forEach(v => { const op = mk("option", null, v ? "×" + v : "∞"); op.value = String(v); sel.append(op); });
+      sel.value = String(o.loopN); sel.disabled = !o.loop;
+      sel.setAttribute("aria-label", "How many times the loop goes round, " + s.title);
+      sel.title = "How many times the loop goes round (∞: until you press Next)";
+      sel.onchange = () => { hPut(i, "loopN", +sel.value); hChanged("loopN", i); };
+      w.append(cb, sel); c.append(w); tr.append(c);
+    });
+    return tr;
+  }));
+  if (fa) { const el = Array.from(head.closest("table").querySelectorAll("[aria-label]")).find(x => x.getAttribute("aria-label") === fa); if (el) el.focus(); }   // keep keyboard focus through the redraw
+}
+function hPut(i, k, v) { const sk = key(act, SONGS[i].n); hOpts[sk] = Object.assign(hOpt(i), { [k]: v }); }
+function hSetAll(k, v) { SONGS.forEach((s, i) => { const o = hOpt(i); if (hEnabled(i, o)[k]) hPut(i, k, v); }); hChanged(k, cur); }
+function hChanged(k, i) {
+  hDirty = hNorm(hOpts) !== hNorm(hSavedOpts());
+  store.set("mp_hdraft", hDirty ? JSON.stringify({ pl: plId || "", opts: hOpts }) : "");
+  hGrid(); hSaveUI(); if (!hDirty) hNote("");
+  if (i === cur) hReplay(k);
+}
+// a change to the song now playing takes effect straight away
+function hReplay(k) {
+  if (!(playing || loopMode) || phase !== "song") return;   // stopped, or dialogue now: it applies when the song starts
+  const w = whatOf(cur);
+  if (loopMode) return k === "loopN" && w === "loop" ? loopEnd() : start(cur, "song", 0);
+  if (plan) { const at = posNow(); start(cur, "song", w === "song" || w === "songloop" ? Math.min(at, makePlan(cur).end - 0.05) : 0); }
+}
+function hUI() {
+  if (!$("hTitle") || !SONGS || !SONGS[cur]) return;
+  const s = SONGS[cur];
+  $("hNum").textContent = s.n; $("hTitle").textContent = s.title;
+  $("hPlay").textContent = $("play").textContent;
+  $("hPrev").disabled = $("prev").disabled; $("hNext").disabled = $("next").disabled;
+  document.querySelectorAll("#hAct [data-hact]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hact === act)));
+  document.querySelectorAll("#hRows tr").forEach((tr, i) => tr.classList.toggle("cur", i === cur));
+}
+function hTick() {
+  if (!home()) return;
+  const st = $("stage").textContent;
+  setIf($("hStage"), "textContent", playing || loopMode ? (st === "Ready" ? "" : st) : plan && plan.paused ? "Paused" : "");
+  setIf($("hFill"), "width", $("fill").style.width || "0%");
+}
+function goHome() {
+  if (rec.state === "recording") return;
+  stopEverything(); LISTEN = false; hFromHome = false;
+  through = true; $("through").setAttribute("aria-pressed", "true");
+  document.body.classList.remove("listen"); document.body.classList.add("landing");
+  $("gIntro").textContent = G_INTRO;
+  renderPlaylists(); hGrid(); ui(); setStatus("Press Play."); window.scrollTo(0, 0);
+}
+// the login page: the subscriber sign-in; once the library says yes, back to the home page
+function hLogin(why) {
+  stopEverything(); ui();
+  hFromHome = true; $("gIntro").textContent = why ? why + " Playlists and the Work area are for paid subscribers of Brian's Substack: log in with the email you subscribe with." : G_INTRO;
+  document.body.classList.remove("landing"); window.scrollTo(0, 0);
+}
+function hSaveAs(name) {
+  const from = curPL(), opts = JSON.parse(JSON.stringify(hOpts));
+  store.set("mp_hdraft", "");
+  const p = newPL(name.trim().slice(0, 40) || nextPLName(), from ? JSON.parse(JSON.stringify(from.data.songs)) : {});
+  p.data.opts = opts; savePL(p); hLoad(); renderPlaylists();
+  return p;
+}
+$("hPlay").onclick = () => $("play").click();
+$("hPrev").onclick = () => $("prev").click();
+$("hNext").onclick = () => $("next").click();
+document.querySelectorAll("#hAct [data-hact]").forEach(b => b.onclick = () => {
+  if (b.dataset.hact === act || rec.state !== "idle") return;
+  stopEverything(); act = b.dataset.hact; store.set("mp_act", act); renderAct(); setStatus("Press Play.");
+});
+$("hPl").onchange = () => {
+  if (hDirty && !confirm("You've changed some boxes and haven't saved them. Switch playlists and lose those changes?")) { $("hPl").value = plId || ""; return; }
+  store.set("mp_hdraft", ""); hDirty = false; setPL($("hPl").value); hNote("");
+};
+$("hNew").onclick = () => {
+  if (!canSave()) return hLogin("To start a playlist of your own, log in.");
+  const name = prompt("Name for the new playlist (it starts with the boxes ticked now)", nextPLName()); if (name == null) return;
+  const p = hSaveAs(name); hNote("New playlist “" + p.name + "”.");
+};
+$("hSave").onclick = () => {
+  if (!canSave()) return hLogin("To save your playlist, log in.");
+  let p = curPL();
+  if (p && p.mine) { p.data.opts = JSON.parse(JSON.stringify(hOpts)); store.set("mp_hdraft", ""); savePL(p); hLoad(); renderPlaylists(); }
+  else { const name = prompt("Name for your playlist", nextPLName()); if (name == null) return; p = hSaveAs(name); }
+  hNote("Saved “" + p.name + "”.");
+};
+$("hRename").onclick = () => {
+  if (!canSave()) return hLogin("To rename a playlist, log in.");
+  const p = curPL(); if (!p || !p.mine) return hNote("You can rename your own playlists. Save to make this one yours.");
+  const name = prompt("Rename the playlist", p.name); if (name == null || !name.trim()) return;
+  p.name = name.trim().slice(0, 40); savePL(p); renderPlaylists();
+};
+$("hWork").onclick = () => {
+  if (!canSave()) return hLogin("The Work area (recording, takes, MIDI, lyrics and comments) needs a login.");
+  const c = cur; stopEverything(); LISTEN = false;
+  document.body.classList.remove("landing", "listen");
+  renderPlaylists(); select(c); renderSongs(); showRunningOrder(true);
+  if ($("recArea").hidden) showRecArea(true);
+  window.scrollTo(0, 0);
+};
+$("hLogin").onclick = async () => {
+  if (!me.email) return hLogin("");
+  if (!confirm("Log out " + (me.handle || me.email) + " on this device?")) return;
+  stopEverything(); ui();
+  try { await api("signout"); } catch (e) {}
+  me = { handle: "", email: "" }; IS_ADMIN = false; PLAYLISTS = []; setPL("");
+  await refreshTakes(); hNote("Logged out.");
+};
+$("gBack").onclick = goHome;
+$("lsBack").onclick = goHome;
+
+// ?listen: the pared-down listening player with the lyrics and dialogue, where lines can be commented on.
 // Nothing here is saved to the visitor's player settings.
-function enterListen(withDlg) {
+function enterListen(withDlg, go) {
   LISTEN = true; document.body.classList.add("listen"); document.body.classList.remove("landing");
   stopEverything(); plId = ""; what = "song"; mix = "bandvox"; through = true; dialogueOn = withDlg;
   $("dlgToggle").setAttribute("aria-pressed", String(withDlg));
   act = "1"; renderAct(); renderPlaylists(); showRunningOrder(true); window.scrollTo(0, 0);
-  start(0, "before", 0);
+  if (go) start(0, "before", 0);
 }
-$("lpSongs").onclick = () => enterListen(false);
-$("lpShow").onclick = () => enterListen(true);
-$("lpFull").onclick = () => { location.href = location.pathname + "?player"; };
-$("lsBack").onclick = () => { stopEverything(); ui(); setStatus("Press Play."); document.body.classList.add("landing"); window.scrollTo(0, 0); };
+hLoad();
 
 renderAct(); syncRecMode(); if (PL_LOCAL) mergePlaylists(undefined); renderPlaylists(); renderWho(); setStatus("Press Play. Songs load as you reach them.");
+if (AUD_Q == null && /[?&]listen\b/.test(location.search)) enterListen(true, false);
 // Auditions open straight away for someone signed in on this device last time; the server's answer then
 // confirms who they are (and brings their sent takes), or sends them to sign in.
 const ME_SEEN = (() => { try { return JSON.parse(store.get("mp_me") || "null"); } catch (e) { return null; } })();
