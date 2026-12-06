@@ -414,7 +414,7 @@ body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
 </style>
 </head>
 <body class="locked landing">
-<script>try { if (localStorage.getItem("mp_member") === "1") document.body.classList.add("member"); if (/[?&](player|gate|audition|listen)\b/.test(location.search)) document.body.classList.remove("landing"); } catch (e) {}</script>
+<script>try { if (localStorage.getItem("mp_member") === "1") document.body.classList.add("member"); if (/[?&](gate|audition|listen)\b/.test(location.search)) document.body.classList.remove("landing"); } catch (e) {}</script>
 <section id="landing" aria-label="The Magic Pick">
   <nav class="hbar" aria-label="Player">
     <div class="seg" id="hAct" role="group" aria-label="Act">
