@@ -273,6 +273,15 @@ body.landing > #gate, body.landing > main.wrap { display: none !important; }
 .hbar #hPlay { min-width: 84px; }
 .hbar .hsp { width: 1px; height: 24px; background: var(--line); }
 .hbar #hWork[aria-disabled="true"] { opacity: .75; }
+/* the words now sounding: lyrics while the song plays, dialogue (when ticked) before, during and after it */
+.hwords { flex: 1 1 100%; display: grid; gap: 2px; padding: 8px 2px 2px; border-top: 1px solid var(--line); min-height: 3.6em; }
+.hwords[hidden] { display: none; }
+.hwords .hwho { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.hwords .hwho.Robbie, .hwords .hwho.Melissa, .hwords .hwho.Clive { color: var(--accent); }
+.hwords .hline { font-size: 19px; font-weight: 600; line-height: 1.3; color: var(--ink); min-height: 1.3em; }
+.hwords .hline .dir { font-weight: 400; font-style: italic; color: var(--muted); }
+.hwords .hnext { font-size: 14px; color: var(--muted); line-height: 1.3; min-height: 1.3em; }
+@media (max-width: 640px) { .hwords .hline { font-size: 17px; } .hwords .hnext { font-size: 13px; } }
 .hprog { height: 3px; background: var(--well); }
 .hprog i { display: block; height: 100%; width: 0; background: var(--accent); }
 .hbody { width: 100%; max-width: 920px; margin: 0 auto; padding: 0 16px; display: grid; gap: 14px; box-sizing: border-box; }
@@ -428,6 +437,7 @@ body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
     <span class="hsp" aria-hidden="true"></span>
     <button id="hWork" title="Recording, takes, MIDI, lyrics and comments (for subscribers)">Work area</button>
     <button id="hLogin">Login</button>
+    <div class="hwords" id="hWords" aria-live="polite" hidden><span class="hwho" id="hWho"></span><span class="hline" id="hLine"></span><span class="hnext" id="hNext2"></span></div>
   </nav>
   <div class="hprog" aria-hidden="true"><i id="hFill"></i></div>
   <div class="hbody">
@@ -1438,7 +1448,7 @@ async function playSong(i, pos, my) {
   if (dAt) dAt.forEach((at, k) => {
     const b = durB[k], x = SONGS[i].dlg.during[k]; if (!b || !x) return;
     if (at + b.duration > pos) src(b, st + at, Math.max(0, pos - at));
-    p.dl.push({ at, end: at + b.duration - 0.3, txt: x[0] + ": " + x[2] });
+    p.dl.push({ at, end: at + b.duration - 0.3, txt: x[0] + ": " + x[2], who: x[0], dir: x[1] || "", text: x[2] });
   });
   if (!p.loopOn && p.dl.length) p.end = Math.max(p.end, p.dl[p.dl.length - 1].end + 0.5);
   plan = Object.assign(p, { start: st }); playing = true; phase = "song"; ui(); setStatus("");
@@ -2761,6 +2771,38 @@ function hTick() {
   const st = $("stage").textContent;
   setIf($("hStage"), "textContent", playing || loopMode ? (st === "Ready" ? "" : st) : plan && plan.paused ? "Paused" : "");
   setIf($("hFill"), "width", $("fill").style.width || "0%");
+  hWords();
+}
+// The home page's words strip. Dialogue only ever plays when the song's Dialogue box is ticked, so it only shows then too.
+let hWordsKey = "";
+function hWords() {
+  const s = SONGS && SONGS[cur]; let who = "", dir = "", line = "", next = "";
+  const inDlg = dlg && dlg.i === cur && (phase === "before" || phase === "after");
+  const inSong = plan && plan.i === cur && phase === "song" && (playing || plan.paused);
+  if (s && inDlg) {
+    const xs = dlg.lines; let k = dlg.k; while (k < xs.length && !xs[k].x) k++;
+    const L = xs[k]; if (L) { who = L.x[0]; dir = L.x[1] || ""; line = L.x[2]; }
+    let j = k + 1; while (j < xs.length && !xs[j].x) j++;
+    if (xs[j]) next = xs[j].x[0] + ": " + xs[j].x[2];
+  } else if (s && inSong) {
+    const pos = posNow(), d = (plan.dl || []).find(x => pos >= x.at && pos < x.end);
+    if (d) { who = d.who; dir = d.dir; line = d.text; }
+    else if (s.lyrics && pos < plan.dur) {
+      const beats = pos / plan.spb; let c = -1; s.lyrics.forEach(([b], i) => { if (beats >= b) c = i; });
+      who = s.singer || "Lyrics";
+      if (c >= 0) line = s.lyrics[c][1];
+      if (s.lyrics[c + 1]) next = s.lyrics[c + 1][1];
+    }
+  }
+  const box = $("hWords"), show = !!(line || next);
+  const k = show ? [who, dir, line, next].join("\u0001") : "";
+  if (k === hWordsKey) return; hWordsKey = k;
+  box.hidden = !show; if (!show) return;
+  const w = $("hWho"); w.textContent = who; w.className = "hwho " + (["Robbie", "Melissa", "Clive"].includes(who) ? who : "");
+  const l = $("hLine"); l.textContent = "";
+  if (dir) l.append(mk("span", "dir", "(" + dir + ") "));
+  l.append(document.createTextNode(line));
+  $("hNext2").textContent = next ? "Next: " + next : "";
 }
 function goHome() {
   if (rec.state === "recording") return;
