@@ -273,15 +273,16 @@ body.landing > #gate, body.landing > main.wrap { display: none !important; }
 .hbar #hPlay { min-width: 84px; }
 .hbar .hsp { width: 1px; height: 24px; background: var(--line); }
 .hbar #hWork[aria-disabled="true"] { opacity: .75; }
-/* the words now sounding: lyrics while the song plays, dialogue (when ticked) before, during and after it */
-.hwords { flex: 1 1 100%; display: grid; gap: 2px; padding: 8px 2px 2px; border-top: 1px solid var(--line); min-height: 3.6em; }
-.hwords[hidden] { display: none; }
-.hwords .hwho { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-.hwords .hwho.Robbie, .hwords .hwho.Melissa, .hwords .hwho.Clive { color: var(--accent); }
-.hwords .hline { font-size: 19px; font-weight: 600; line-height: 1.3; color: var(--ink); min-height: 1.3em; }
-.hwords .hline .dir { font-weight: 400; font-style: italic; color: var(--muted); }
-.hwords .hnext { font-size: 14px; color: var(--muted); line-height: 1.3; min-height: 1.3em; }
-@media (max-width: 640px) { .hwords .hline { font-size: 17px; } .hwords .hnext { font-size: 13px; } }
+/* the words now sounding, in a window under the playing song's row: lyrics during the song, dialogue (when ticked) around it */
+.hgrid tr.hlyr td { padding: 0 6px 8px; border-top: 0; text-align: left; background: var(--bg); }
+.hgrid tr.hlyr { scroll-margin-top: 70px; scroll-margin-bottom: 16px; }
+.hlines { position: relative; display: grid; gap: 2px; align-content: start; max-height: 228px; overflow-y: auto; padding: 4px 0; scroll-behavior: smooth; scrollbar-color: var(--handle) transparent; }
+.hlines .line { grid-template-columns: 64px minmax(0, 1fr); }
+.hlines .dlgline .tx { text-transform: none; letter-spacing: 0; }
+.hlines .dir { font-style: italic; opacity: .8; }
+.hlines .line.now .dir { color: var(--spot-ink); }
+.hlines .hlhead { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 2px 10px 4px; }
+@media (max-width: 640px) { .hlines { max-height: 196px; } .hlines .line { grid-template-columns: 44px minmax(0, 1fr); } }
 .hprog { height: 3px; background: var(--well); }
 .hprog i { display: block; height: 100%; width: 0; background: var(--accent); }
 .hbody { width: 100%; max-width: 920px; margin: 0 auto; padding: 0 16px; display: grid; gap: 14px; box-sizing: border-box; }
@@ -437,7 +438,6 @@ body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
     <span class="hsp" aria-hidden="true"></span>
     <button id="hWork" title="Recording, takes, MIDI, lyrics and comments (for subscribers)">Work area</button>
     <button id="hLogin">Login</button>
-    <div class="hwords" id="hWords" aria-live="polite" hidden><span class="hwho" id="hWho"></span><span class="hline" id="hLine"></span><span class="hnext" id="hNext2"></span></div>
   </nav>
   <div class="hprog" aria-hidden="true"><i id="hFill"></i></div>
   <div class="hbody">
@@ -2796,36 +2796,56 @@ function hTick() {
   setIf($("hFill"), "width", $("fill").style.width || "0%");
   hWords();
 }
-// The home page's words strip. Dialogue only ever plays when the song's Dialogue box is ticked, so it only shows then too.
-let hWordsKey = "";
-function hWords() {
-  const s = SONGS && SONGS[cur]; let who = "", dir = "", line = "", next = "";
-  const inDlg = dlg && dlg.i === cur && (phase === "before" || phase === "after");
-  const inSong = plan && plan.i === cur && phase === "song" && (playing || plan.paused);
-  if (s && inDlg) {
-    const xs = dlg.lines; let k = dlg.k; while (k < xs.length && !xs[k].x) k++;
-    const L = xs[k]; if (L) { who = L.x[0]; dir = L.x[1] || ""; line = L.x[2]; }
-    let j = k + 1; while (j < xs.length && !xs[j].x) j++;
-    if (xs[j]) next = xs[j].x[0] + ": " + xs[j].x[2];
-  } else if (s && inSong) {
-    const pos = posNow(), d = (plan.dl || []).find(x => pos >= x.at && pos < x.end);
-    if (d) { who = d.who; dir = d.dir; line = d.text; }
-    else if (s.lyrics && pos < plan.dur) {
-      const beats = pos / plan.spb; let c = -1; s.lyrics.forEach(([b], i) => { if (beats >= b) c = i; });
-      who = s.singer || "Lyrics";
-      if (c >= 0) line = s.lyrics[c][1];
-      if (s.lyrics[c + 1]) next = s.lyrics[c + 1][1];
-    }
+// The words under the playing song's row, laid out like the recording panel's lyrics: the line now lit, lines gone by
+// dimmed, about six in view. Lyrics while the song plays; dialogue before, during and after it, but only when the
+// song's Dialogue box is ticked (it only plays then). Tap a line to play from there.
+const hLyr = { key: "", items: [], els: [], now: -2 };
+function hLyrState() {
+  const s = SONGS && SONGS[cur]; if (!s) return null;
+  if (dlg && dlg.i === cur && (phase === "before" || phase === "after")) {
+    const items = [];
+    dlg.lines.forEach((l, k) => { if (l.x) items.push({ who: l.x[0], dir: l.x[1] || "", text: l.x[2], k, go: () => start(cur, dlg ? dlg.which : phase, k) }); });
+    let now = items.findIndex(it => it.k >= dlg.k); if (now < 0) now = items.length - 1;
+    return { key: act + cur + dlg.which, head: "Dialogue " + (dlg.which === "before" ? "before" : "after") + " the song", items, now };
   }
-  const box = $("hWords"), show = !!(line || next);
-  const k = show ? [who, dir, line, next].join("\u0001") : "";
-  if (k === hWordsKey) return; hWordsKey = k;
-  box.hidden = !show; if (!show) return;
-  const w = $("hWho"); w.textContent = who; w.className = "hwho " + (["Robbie", "Melissa", "Clive"].includes(who) ? who : "");
-  const l = $("hLine"); l.textContent = "";
-  if (dir) l.append(mk("span", "dir", "(" + dir + ") "));
-  l.append(document.createTextNode(line));
-  $("hNext2").textContent = next ? "Next: " + next : "";
+  if (plan && plan.i === cur && phase === "song" && (playing || plan.paused)) {
+    const spb = 60 / s.bpm, items = (s.lyrics || []).map(([b, t]) => ({ t: b * spb, at: barBeat(s, b), text: t, go: () => start(cur, "song", Math.max(0, (b - 1) * spb)) }));
+    const on = dlgOn(cur), at = on && dlgAud(cur).duringAt;
+    if (at) (s.dlg.during || []).forEach((x, j) => { if (at[j] != null) items.push({ t: at[j], end: at[j] + ((dlgAud(cur).during || [])[j] || lineSecs({ x })), who: x[0], dir: x[1] || "", text: x[2], go: () => start(cur, "song", Math.max(0, at[j] - 2)) }); });
+    items.sort((a, b) => a.t - b.t);
+    const pos = posNow(); let now = -1; items.forEach((it, i) => { if (pos >= it.t) now = i; });
+    const lit = items.map((it, i) => i === now || (it.end && pos >= it.t && pos < it.end));   // a spoken line stays lit while it's heard
+    return items.length ? { key: act + cur + "song" + (on ? 1 : 0), head: s.lyrics ? "Lyrics · " + s.singer : "", items, now, lit } : null;
+  }
+  return null;
+}
+function hWords() {
+  const st = hLyrState(), key = st ? st.key : "";
+  if (key !== hLyr.key || (key && !document.querySelector("#hRows tr.hlyr"))) {
+    const old = document.querySelector("#hRows tr.hlyr"); if (old) old.remove();
+    const moved = key !== hLyr.key; hLyr.key = key; hLyr.els = []; hLyr.now = -2;
+    if (!st) return;
+    const row = document.querySelectorAll("#hRows tr")[cur]; if (!row) return;
+    const tr = mk("tr", "hlyr"), td = mk("td"), box = mk("div", "hlines");
+    td.colSpan = HCOLS.length + 1; box.setAttribute("aria-label", "Words now playing");
+    if (st.head) box.append(mk("div", "hlhead", st.head));
+    st.items.forEach(it => {
+      const d = mk("div", "line" + (it.who ? " dlgline" : "")), tx = mk("span", "tx"); d.tabIndex = 0;
+      if (it.dir) tx.append(mk("span", "dir", "(" + it.dir + ") "));
+      tx.append(document.createTextNode(it.text));
+      d.append(it.who ? mk("span", "who " + (["Robbie", "Melissa", "Clive"].includes(it.who) ? it.who : "other"), it.who) : mk("span", "at", it.at), tx);
+      onActivate(d, it.go); box.append(d); hLyr.els.push(d);
+    });
+    td.append(box); tr.append(td); row.after(tr);
+    if (moved) tr.scrollIntoView({ block: "nearest", behavior: "smooth" });   // not when the boxes are redrawn
+  }
+  const litKey = st ? st.now + ":" + (st.lit || []).map(Number).join("") : "";
+  if (!st || litKey === hLyr.now) return;
+  const moveTo = hLyr.now === -2 || String(st.now) !== String(hLyr.now).split(":")[0]; hLyr.now = litKey;
+  hLyr.els.forEach((el, i) => { const on = st.lit ? st.lit[i] : i === st.now; el.classList.toggle("now", on); el.classList.toggle("past", !on && i < st.now); });
+  if (!moveTo) return;
+  const box = hLyr.els[0] && hLyr.els[0].parentNode, el = hLyr.els[Math.max(0, st.now)];
+  if (box && el) box.scrollTop = Math.max(0, el.offsetTop - box.clientHeight / 3);
 }
 function goHome() {
   if (rec.state === "recording") return;
