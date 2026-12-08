@@ -763,11 +763,31 @@ function audio() {
   if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: "interactive" }); out = ctx.createGain(); out.connect(ctx.destination); requestAnimationFrame(tick); }
   return ctx;
 }
+// Songs are lossless and a few MB each, and a file must be all here before it plays, so the ones likely next are
+// downloaded ahead (just the bytes: decoding waits until Play). A few are kept; the first load() of one takes it over.
+const bytes = new Map(), BYTES_MAX = 4;
+function warm(file) {
+  if (cache.has(file) || bytes.has(file)) return;
+  const p = fetch(file).then(r => { if (!r.ok) throw new Error("missing"); return r.arrayBuffer(); });
+  p.catch(() => { if (bytes.get(file) === p) bytes.delete(file); });
+  bytes.set(file, p);
+  while (bytes.size > BYTES_MAX) bytes.delete(bytes.keys().next().value);
+}
+// the files a song needs as it's set to play now (the song itself, and its Loop if that's on)
+function songFiles(i) {
+  if (whatOf(i) === "none") return [];
+  const p = makePlan(i), f = [[songFile(i, p.vocals.length ? "band" : mixOf(i)), SONGS[i].dur]];
+  if (p.loopOn) f.push([loopFile(i), SONGS[i].loopDur]);
+  return f;
+}
+const warmSong = i => { if (SONGS[i]) songFiles(i).forEach(([f]) => warm(f)); };
+let warmT = 0;
 async function fetchDecode(file, expect) {
   for (let a = 0; a < 3; a++) {
-    const r = await fetch(file, a ? { cache: "reload" } : {});
-    if (!r.ok) throw new Error("missing");
-    const buf = await audio().decodeAudioData(await r.arrayBuffer());
+    let ab = null;
+    if (!a && bytes.has(file)) { const pb = bytes.get(file); bytes.delete(file); ab = await pb.catch(() => null); }
+    if (!ab) { const r = await fetch(file, a ? { cache: "reload" } : {}); if (!r.ok) throw new Error("missing"); ab = await r.arrayBuffer(); }
+    const buf = await audio().decodeAudioData(ab);
     if (!expect || buf.duration >= expect - 0.25) return buf;
   }
   throw new Error("incomplete");
@@ -1393,6 +1413,7 @@ async function start(i, ph, pos) {
   if (ph === "song" && w === "none") ph = "after";   // home page: Track and Loop both off, so only the dialogue plays
   if (ph === "after" && !(dlgOn(i) && hasDlg(i, "after"))) return advance(my);
   phase = ph; ui();
+  if (ph === "before") songFiles(i).forEach(([f, d]) => load(f, d).catch(() => {}));   // the song loads while its dialogue plays
   if (ph === "song") return w === "loop" ? playLoop(i) : playSong(i, pos || 0, my);
   return playDialogue(i, ph, pos || 0, my);
 }
@@ -1453,7 +1474,7 @@ async function playSong(i, pos, my) {
   if (!p.loopOn && p.dl.length) p.end = Math.max(p.end, p.dl[p.dl.length - 1].end + 0.5);
   plan = Object.assign(p, { start: st }); playing = true; phase = "song"; ui(); setStatus("");
   if (!p.forever) timer = setTimeout(() => { if (my === run) start(i, "after", 0); }, Math.max(0, (st + p.end - ctx.currentTime) * 1000) + 30);
-  if (through && i + 1 < SONGS.length && whatOf(i + 1) !== "none") load(songFile(i + 1, mixOf(i + 1)), SONGS[i + 1].dur).catch(() => {});
+  if (through && i + 1 < SONGS.length) { songFiles(i + 1).forEach(([f, d]) => load(f, d).catch(() => {})); warmSong(i + 2); }
 }
 
 async function playDialogue(i, which, k, my) {
@@ -1582,6 +1603,8 @@ function renderNow() {
   $("stage").textContent = "Ready"; $("stage").className = "stage";
   if (!$("recPanel").hidden) recLabels();
   midiRender(); hUI();
+  // the song showing is the one Play starts: fetch it now, unless they're only flicking past it
+  clearTimeout(warmT); warmT = setTimeout(() => { if (!playing) warmSong(cur); }, 700);
 }
 function setModeSeg() { document.querySelectorAll(".lyrbar .seg button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.mode === "lyrics") === (lyrMode === "lyrics")))); }
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
