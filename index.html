@@ -775,10 +775,11 @@ function warm(file) {
   bytes.set(file, p);
   while (bytes.size > BYTES_MAX) bytes.delete(bytes.keys().next().value);
 }
-// the files a song needs as it's set to play now (the song itself, and its Loop if that's on)
+// the files a song needs as it's set to play now (its head if it has one, the song itself, and its Loop if that's on)
 function songFiles(i) {
   if (whatOf(i) === "none") return [];
-  const p = makePlan(i), f = [[songFile(i, p.vocals.length ? "band" : mixOf(i)), SONGS[i].dur]];
+  const p = makePlan(i), m = p.vocals.length ? "band" : mixOf(i), f = [[songFile(i, m), SONGS[i].dur]];
+  if (hasHead(i)) f.unshift([headFile(i, m), HEAD_SECS]);
   if (p.loopOn) f.push([loopFile(i), SONGS[i].loopDur]);
   return f;
 }
@@ -796,16 +797,24 @@ async function fetchDecode(file, expect) {
 }
 // Decoded audio is big (a 4-minute song is about 90 MB), so keep only the most recently used files.
 const CACHE_MAX = 8;
+const decoded = new Set();   // files whose load() has finished (while they're still in the cache)
+const isReady = file => cache.has(file) && decoded.has(file);
 function load(file, expect) {
   let p = cache.get(file);
   if (p) cache.delete(file);   // re-inserted below: the Map's order is the order of last use
-  else p = fetchDecode(file, expect).catch(e => { cache.delete(file); throw e; });
+  else { decoded.delete(file); p = fetchDecode(file, expect).then(b => { decoded.add(file); return b; }, e => { cache.delete(file); throw e; }); }
   cache.set(file, p);
   while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
   return p;
 }
 const songFile = (i, m) => "audio/a" + act + "/" + SONGS[i].n + "_" + m + ".mp4";
 const loopFile = i => "audio/a" + act + "/" + SONGS[i].n + "_loop.mp4";
+// Songs longer than a minute and a bit also come as a "head": their first HEAD_SECS, cut losslessly (tools/sitehead.py).
+// Play starts on the head and switches to the full file, sample for sample, once that has downloaded.
+const HEAD_SECS = 60;
+const hasHead = i => SONGS[i].dur > HEAD_SECS + 5;   // same rule as sitehead.py
+const headFile = (i, m) => songFile(i, m).replace(/\.mp4$/, "_head.mp4");
+let headStall = false;   // the head ran out before the full file arrived, so the audio clock is paused
 const songFileOf = (a, i, m) => "audio/a" + a + "/" + ACTS[a].songs[i].n + "_" + m + ".mp4";
 // spoken dialogue: one file per line (tools/dlgbuild.py); DLG_AUDIO has their lengths and the in-song times of "during" lines
 const dlgAud = i => (typeof DLG_AUDIO !== "undefined" && DLG_AUDIO[act] && DLG_AUDIO[act][SONGS[i].n]) || {};
@@ -1404,7 +1413,7 @@ function loopLayer(t, buf, k, when, s, from) {
   if (end - st < 0.5) return null;
   const n = src(buf, when, st + ((from || 0) % (end - st)), true); n.loopStart = st; n.loopEnd = end; return n;
 }
-function stopEverything() { midiStop(false); run++; clearTimeout(timer); stopAll(); playing = false; loopMode = false; }
+function stopEverything() { midiStop(false); run++; clearTimeout(timer); stopAll(); playing = false; loopMode = false; if (headStall) { headStall = false; ctx.resume(); } }
 
 async function start(i, ph, pos) {
   const w = whatOf(i);
@@ -1445,9 +1454,10 @@ async function playSong(i, pos, my) {
       p.loopOn = true; p.passes = Math.max(p.passes || 0, passes); p.end = p.dur + p.passes * L;
     }
   }
+  const full = songFile(i, m), useHead = hasHead(i) && pos < HEAD_SECS - 10 && !isReady(full);
   try {
     [song, loopB, takeBs, vocBs, durB] = await Promise.all([
-      load(songFile(i, m), SONGS[i].dur),
+      useHead ? load(headFile(i, m), HEAD_SECS).catch(() => load(full, SONGS[i].dur)) : load(full, SONGS[i].dur),
       p.loopOn ? load(loopFile(i), SONGS[i].loopDur) : null,
       Promise.all(p.takes.map(g => loadTake(g.t))),
       Promise.all(vts.map(loadTake)),
@@ -1456,7 +1466,8 @@ async function playSong(i, pos, my) {
   if (my !== run) return;
   showLyrics();
   const t0 = ctx.currentTime + 0.08, st = t0 - pos;
-  if (pos < p.dur) src(song, t0, pos);
+  const head = song.duration < SONGS[i].dur - 1 && pos < p.dur ? src(song, t0, pos) : null;
+  if (!head && pos < p.dur) src(song, t0, pos);
   if (pos < p.dur) vocBs.forEach((b, j) => { const o = pos + (vts[j].offset || 0); if (o < b.duration) src(b, t0, o).stop(st + p.dur + 0.5); });
   const into = Math.max(0, pos - p.loopAt), at = Math.max(st + p.loopAt, t0);
   if (p.loopOn && (p.forever || pos < p.end)) { const l = src(loopB, at, into % SONGS[i].loopDur, true); if (!p.forever) l.stop(st + p.end); }
@@ -1475,7 +1486,23 @@ async function playSong(i, pos, my) {
   });
   if (!p.loopOn && p.dl.length) p.end = Math.max(p.end, p.dl[p.dl.length - 1].end + 0.5);
   plan = Object.assign(p, { start: st }); playing = true; phase = "song"; ui(); setStatus("");
-  if (!p.forever) timer = setTimeout(() => { if (my === run) start(i, "after", 0); }, Math.max(0, (st + p.end - ctx.currentTime) * 1000) + 30);
+  const endTimer = () => { clearTimeout(timer); if (!p.forever) timer = setTimeout(() => { if (my === run) start(i, "after", 0); }, Math.max(0, (st + p.end - ctx.currentTime) * 1000) + 30); };
+  endTimer();
+  if (head) {
+    // the full file takes over from the head; if the head is about to run out first, everything waits for it
+    let swapped = false;
+    const watch = setTimeout(() => {
+      if (my !== run || swapped) return;
+      headStall = true; clearTimeout(timer); ctx.suspend(); setStatus("Loading the rest of " + SONGS[i].title + "…");
+    }, Math.max(0, (st + head.buffer.duration - 0.3 - ctx.currentTime) * 1000));
+    load(full, SONGS[i].dur).then(buf => {
+      if (my !== run) return;
+      swapped = true; clearTimeout(watch);
+      const x = ctx.currentTime + 0.05;
+      src(buf, x, x - st); head.stop(x);
+      if (headStall) { headStall = false; ctx.resume(); setStatus(""); endTimer(); }
+    }, () => { if (my === run && headStall) setStatus("Couldn't load the rest of " + SONGS[i].title + ". Check your connection and press Play again."); });
+  }
   if (through && i + 1 < SONGS.length) { songFiles(i + 1).forEach(([f, d]) => load(f, d).catch(() => {})); warmSong(i + 2); }
 }
 
