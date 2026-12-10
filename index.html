@@ -334,9 +334,9 @@ body.intro > #landing, body.intro > #gate, body.intro > main.wrap { display: non
 .iwrap { max-width: 980px; margin: 0 auto; padding: 22px 16px 48px; }
 .iwrap h1 { margin: 0 0 16px; font-size: clamp(30px, 7vw, 42px); }
 .iwelcome { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 14px 18px; font-size: 17px; line-height: 1.55; }
-.ihero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 18px; align-items: start; }
+.ihero { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 18px; align-items: start; }
 .ihero img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid var(--line); }
-@media (max-width: 640px) { .ihero { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 640px) { .ihero { grid-template-columns: 110px minmax(0, 1fr); gap: 12px; } }
 .iwelcome p { margin: 0 0 10px; } .iwelcome p:last-child { margin: 0; }
 .iwelcome .ismall { font-size: 15px; color: var(--muted); }
 .iwrap a { color: var(--accent); }
@@ -509,7 +509,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
       <p>It opens with Robbie, forlorn and drunk, bemoaning his fate playing in a cover band at a run-down Toronto club and yearning for the wife and kid he left behind in Nova Scotia. She appears backstage with a burned-out, eccentric-looking veteran guitarist who wants to pass along the “Magic Pick”, a device that adds a lot of pyrotechnics (sound and visuals) to a guitar performance.</p>
       <p>Robbie is seduced by the powers of the Magic Pick but soon feels it sucking his energy. He gives it back, restores his marriage and goes back to playing country music. He is last seen playing in a country band at a barn dance.</p>
     </details>
-    <p class="lpLinks"><a href="?audition" id="lpSign">Audition</a><a href="?listen">Lyrics and comments</a><a href="synopsis.html">The Magic Pick Synopsis</a><a href="story.html">The Story of “The Story of the Magic Pick”</a><a href="Magic_Pick_Script.pdf" download="The Magic Pick - Stage Script v22.pdf">Download Script</a></p>
+    <p class="lpLinks"><a href="story.html">The Story of “The Story of the Magic Pick”</a><a href="Magic_Pick_Script.pdf" download="The Magic Pick - Stage Script v22.pdf">Download Script</a></p>
   </div>
 </section>
 <section id="audition" aria-label="Auditions">
@@ -780,7 +780,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
     <div class="rv-pend" id="rvPend"></div>
     <p class="note" id="rvNote"></p>
   </dialog>
-  <footer class="foot"><a href="synopsis.html">The Magic Pick Synopsis</a><a href="story.html">The Story of “The Story of the Magic Pick”</a><a href="./?audition">Audition</a></footer>
+  <footer class="foot"><a href="story.html">The Story of “The Story of the Magic Pick”</a><a href="Magic_Pick_Script.pdf" download="The Magic Pick - Stage Script v22.pdf">Download Script</a></footer>
 </main>
 
 <script src="config.js"></script>
@@ -3010,7 +3010,7 @@ if (AUD_Q != null) { if (!SIGNIN_TOKEN && ME_SEEN && ME_SEEN.email) { me = ME_SE
 });
 </script>
 <script>
-// The welcome page (body.intro): the scenario comes from synopsis.html, its one copy, and each song title in it plays that
+// The welcome page (body.intro): the scenario comes from scenario.html, its one copy, and each song title in it plays that
 // song's first minute (tools/sitehead.py). "HERE" opens the playlist player without reloading; Back returns.
 (() => {
   const B = document.body;
@@ -3036,11 +3036,11 @@ if (AUD_Q != null) { if (!SIGNIN_TOKEN && ME_SEEN && ME_SEEN.email) { me = ME_SE
     el.onerror = () => { if (link === a) stopClip(); };
     el.play().then(fade).catch(() => { if (link === a) stopClip(); });
   });
-  fetch("synopsis.html", { cache: "no-cache" }).then(r => r.text()).then(t => {
+  fetch("scenario.html", { cache: "no-cache" }).then(r => r.text()).then(t => {
     const d = new DOMParser().parseFromString(t, "text/html").getElementById("scenario");
     if (!d) throw new Error("no scenario");
     $("iScenario").replaceChildren(...d.childNodes);
-  }).catch(() => { $("iScenario").innerHTML = '<p class="note">Couldn’t load the scenario. <a href="synopsis.html">Open it on its own page.</a></p>'; });
+  }).catch(() => { $("iScenario").innerHTML = '<p class="note">Couldn’t load the scenario. <a href="scenario.html">Open it on its own page.</a></p>'; });
 
   function show(player) {
     stopClip();

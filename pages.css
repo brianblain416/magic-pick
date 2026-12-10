@@ -43,3 +43,8 @@ h2 { font-size: clamp(18px, 4vw, 22px); text-transform: uppercase; letter-spacin
 .draft { background: var(--well); }
 .back { display: inline-block; padding: 3px 10px; background: var(--well); border: 1px solid var(--line); border-radius: 2px; color: var(--ink); }
 .back:hover { background: var(--hi); color: var(--ink); }
+
+/* footer: the same two links on every page */
+.foot { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 14px; }
+.foot a { color: var(--muted); }
+.foot a:hover { color: var(--accent); }
