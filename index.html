@@ -327,6 +327,27 @@ body.landing > #gate, body.landing > main.wrap { display: none !important; }
 .lpLinks a + a::before { content: "·"; display: inline-block; padding: 0 10px; color: var(--muted); text-decoration: none; }
 @media (max-width: 640px) { .lpLinks { display: grid; gap: 8px; font-size: 15px; } .lpLinks a + a::before { content: none; } .lpLinks a { white-space: normal; } }
 #gBack { justify-self: start; }
+/* welcome page: the intro, then the scenario with the first minute of each song; HERE opens the playlist player (?play) */
+#intro { display: none; }
+body.intro > #intro { display: block; }
+body.intro > #landing, body.intro > #gate, body.intro > main.wrap { display: none !important; }
+.iwrap { max-width: 760px; margin: 0 auto; padding: 22px 16px 48px; }
+.iwrap h1 { margin: 0 0 16px; font-size: clamp(30px, 7vw, 42px); }
+.iwelcome { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 14px 18px; font-size: 17px; line-height: 1.55; }
+.iwelcome p { margin: 0 0 10px; } .iwelcome p:last-child { margin: 0; }
+.iwelcome .ismall { font-size: 15px; color: var(--muted); }
+.iwrap a { color: var(--accent); }
+.iwrap .ibig { font-weight: 800; letter-spacing: .03em; }
+#iScenario { scroll-margin-top: 12px; font-size: 17px; line-height: 1.6; }
+#iScenario h2 { margin: 34px 0 8px; font-size: clamp(18px, 4vw, 22px); text-transform: uppercase; letter-spacing: .05em; color: var(--accent); }
+#iScenario p { margin: 0 0 14px; }
+#iScenario .clipnote { display: none; }
+a.clip { text-decoration: none; border-bottom: 1px dotted var(--accent); font-weight: 600; }
+a.clip::before { content: "▶ "; font-size: .75em; }
+a.clip.on { color: var(--solo); border-bottom-color: var(--solo); }
+a.clip.on::before { content: "■ "; }
+.inext { margin: 26px 0 30px; font-size: 18px; font-weight: 700; }
+.hback { font-size: 14px; flex: 1 1 100%; } .hback a { color: var(--accent); }
 /* auditions: sign in, pick a role (or guitar songs), check headphones and mic, then a stripped-down recorder */
 #audition { display: none; }
 body.audition > #audition { display: grid; }
@@ -421,10 +442,26 @@ body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
 </style>
 </head>
 <body class="locked landing">
-<script>try { if (localStorage.getItem("mp_member") === "1") document.body.classList.add("member"); if (/[?&](gate|audition|listen)\b/.test(location.search)) document.body.classList.remove("landing"); } catch (e) {}</script>
+<script>try { if (localStorage.getItem("mp_member") === "1") document.body.classList.add("member"); if (/[?&](gate|audition|listen)\b/.test(location.search)) document.body.classList.remove("landing"); } catch (e) {}
+if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(location.search)) document.body.classList.add("intro");</script>
+<section id="intro" aria-label="Welcome">
+  <div class="iwrap">
+    <h1>The Magic Pick</h1>
+    <div class="iwelcome">
+      <p>Welcome to the Magic Pick Workshop. <a href="#iScenario" class="ibig">START HERE</a> with the scenario, which includes the first minute of each song.</p>
+      <p>If you want to hear the full songs with or without the dialogue and with or without the guitar solos, click <a href="?play" class="ibig toPlayer">HERE</a>.</p>
+      <p>And if you’re here to <a href="?audition">audition</a> for one of the parts, you can record a vocal or guitar take(s) and save it to your personal playlist, and if you want, make it “private”.</p>
+      <p class="ismall">I am continuously adding and changing stuff. Make sure you refresh your browser every time you come back. Please note it is a work-in-progress with scratch tracks and guide vocals, but I am glad to share it with my “early investors” and anyone else who would like to help me take this project to the next level.</p>
+    </div>
+    <div id="iScenario"><p class="note">Loading the scenario…</p></div>
+    <p class="inext"><a href="?play" class="toPlayer">Hear the full songs →</a></p>
+    <p class="lpLinks"><a href="story.html">The Story of “The Story of the Magic Pick”</a><a href="Magic_Pick_Script.pdf" download="The Magic Pick - Stage Script v22.pdf">Download Script</a></p>
+  </div>
+</section>
 <section id="landing" aria-label="The Magic Pick">
   <div class="hbody">
     <div class="hhead">
+      <p class="hback"><a href="./" id="toIntro">← Welcome and scenario</a></p>
       <h1>The Magic Pick</h1>
     </div>
     <!-- one row of controls, kept in view while the song list scrolls; the playing song is lit in the list -->
@@ -1633,7 +1670,7 @@ function renderNow() {
   if (!$("recPanel").hidden) recLabels();
   midiRender(); hUI();
   // the song showing is the one Play starts: fetch it now, unless they're only flicking past it
-  clearTimeout(warmT); warmT = setTimeout(() => { if (!playing) warmSong(cur); }, 700);
+  clearTimeout(warmT); warmT = setTimeout(() => { if (!playing && !document.body.classList.contains("intro")) warmSong(cur); }, 700);
 }
 function setModeSeg() { document.querySelectorAll(".lyrbar .seg button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.mode === "lyrics") === (lyrMode === "lyrics")))); }
 const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -2964,6 +3001,53 @@ if (AUD_Q != null) { if (!SIGNIN_TOKEN && ME_SEEN && ME_SEEN.email) { me = ME_SE
   else if (auView === "auPick") auPickView();
   else if (auView === "auRole") auRoleView(auRole);
 });
+</script>
+<script>
+// The welcome page (body.intro): the scenario comes from synopsis.html, its one copy, and each song title in it plays that
+// song's first minute (tools/sitehead.py). "HERE" opens the playlist player without reloading; Back returns.
+(() => {
+  const B = document.body;
+  let el = null, link = null, raf = 0;
+  function stopClip() {
+    cancelAnimationFrame(raf);
+    if (el) { el.pause(); el.removeAttribute("src"); el.load(); }
+    if (link) link.classList.remove("on");
+    el = link = null;
+  }
+  function fade() {   // heads stop mid-song, so their last 2 s fade out
+    if (!el) return;
+    if (link.href.includes("_head.")) el.volume = Math.max(0, Math.min(1, ((el.duration || 0) - el.currentTime) / 2));
+    raf = requestAnimationFrame(fade);
+  }
+  $("iScenario").addEventListener("click", e => {
+    const a = e.target.closest("a.clip"); if (!a) return;
+    e.preventDefault();
+    const was = a === link; stopClip(); if (was) return;
+    link = a; a.classList.add("on");
+    el = new Audio(a.getAttribute("href"));
+    el.onended = stopClip;
+    el.onerror = () => { if (link === a) stopClip(); };
+    el.play().then(fade).catch(() => { if (link === a) stopClip(); });
+  });
+  fetch("synopsis.html", { cache: "no-cache" }).then(r => r.text()).then(t => {
+    const d = new DOMParser().parseFromString(t, "text/html").getElementById("scenario");
+    if (!d) throw new Error("no scenario");
+    $("iScenario").replaceChildren(...d.childNodes);
+  }).catch(() => { $("iScenario").innerHTML = '<p class="note">Couldn’t load the scenario. <a href="synopsis.html">Open it on its own page.</a></p>'; });
+
+  function show(player) {
+    stopClip();
+    if (player) { B.classList.remove("intro"); warmSong(cur); }
+    else { stopEverything(); ui(); B.classList.add("intro"); }
+    window.scrollTo(0, 0);
+  }
+  document.querySelectorAll(".toPlayer").forEach(a => a.addEventListener("click", e => { e.preventDefault(); history.pushState({ mpView: "play" }, "", "?play"); show(true); }));
+  $("toIntro").addEventListener("click", e => { e.preventDefault(); history.pushState({ mpView: "intro" }, "", location.pathname); show(false); });
+  window.addEventListener("popstate", () => {
+    if (!B.classList.contains("landing") && !B.classList.contains("intro")) return;   // the other views manage themselves
+    show(/[?&]play\b/.test(location.search));
+  });
+})();
 </script>
 </body>
 </html>
