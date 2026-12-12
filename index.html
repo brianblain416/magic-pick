@@ -972,7 +972,7 @@ async function refreshTakes() {
 // earlier in its file than the song does now: skip that bar. Takes of Loop passes only are unchanged.
 const FIRST_BAR = { "1-06": 3 * 60 / 150, "1-08": 4 * 60 / 165 };   // these two start slower than their listed bpm
 const countIn = (a, s) => FIRST_BAR[a + "-" + s.n] || s.meter * 60 / s.bpm;   // seconds
-const COUNTIN_CUT = new Date("2099-01-01T00:00:00Z");   // set to the moment the 1-bar files go live
+const COUNTIN_CUT = new Date("2026-12-12T21:18:00Z");   // when the 1-bar files went live
 function fixOldTake(t) {
   if (!t || t._ci || !t.created || !(new Date(t.created) < COUNTIN_CUT)) return;
   const s = ACTS[String(t.act)] && ACTS[String(t.act)].songs.find(x => x.n === t.song); if (!s) return;
