@@ -149,7 +149,7 @@ function audition_(q, me) {
 }
 
 // ---------- playlists ----------
-// savePlaylist: {id?, name, hidden, data: {songs: {"1-03": [{id, mon, name}], ...}}}. No id = a new playlist.
+// savePlaylist: {id?, name, hidden, data: {songs: {"1-03": [{id, mon, vol, name}], ...}}}. No id = a new playlist.
 function savePlaylist_(q, me) {
   if (!me) throw new Error('signed_out');
   const name = clean_(q.name, 40); if (!name) throw new Error('bad_name');
@@ -187,13 +187,14 @@ function removePlaylist_(q, me, admin) {
   }
   throw new Error('not_found');
 }
-// Keeps only what the player uses: song keys like "1-03", up to 12 takes each with an id, Monitor and a name.
+// Keeps only what the player uses: song keys like "1-03", up to 12 takes each with an id, on/off, a volume and a name.
 function cleanPlaylist_(d) {
   const songs = {}, src = d && typeof d === 'object' && d.songs && typeof d.songs === 'object' ? d.songs : {};
   Object.keys(src).slice(0, 80).forEach(k => {
     if (!/^[12]-\d{2}$/.test(k) || !Array.isArray(src[k])) return;
     const takes = src[k].filter(t => t && /^[\w-]{1,64}$/.test(String(t.id))).slice(0, 12)
-      .map(t => ({ id: String(t.id), mon: t.mon !== false, name: clean_(t.name, 40) }));
+      .map(t => Object.assign({ id: String(t.id), mon: t.mon !== false, name: clean_(t.name, 40) },
+        typeof t.vol === 'number' && t.vol > 0 && t.vol <= 1.4 ? { vol: Math.round(t.vol * 100) / 100 } : {}));
     if (takes.length) songs[k] = takes;
   });
   // how each song plays on the home page: Track, Vocal, Guitar OD, Guitar loop (and how many times), Dialogue

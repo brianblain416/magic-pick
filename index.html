@@ -416,7 +416,7 @@ body.listen #lyrPanel { order: 1; } body.listen #roPanel { order: 2; }
 .cdrawer { background: var(--well); border-radius: 0 2px 2px 0; }
 .lyrics { scrollbar-color: var(--handle) transparent; }
 .rvdlg { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; }
-/* playlists: each person's choice of takes per song, several at once, each with a name and Monitor on/off */
+/* playlists: each person's choice of takes per song, several at once, each with a name and a volume */
 .plbar { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
 .plbar .pl { display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); min-width: 0; }
 .plbar select { font-size: 14px; padding: 4px 6px; max-width: min(340px, 64vw); text-transform: none; letter-spacing: 0; }
@@ -434,8 +434,8 @@ body.listen #lyrPanel { order: 1; } body.listen #roPanel { order: 2; }
 .tkrow.off .tkname { color: var(--muted); }
 .tkrow input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 .tkrow button { font-size: 12px; padding: 3px 8px; font-weight: 500; }
-.tkrow button.mon[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
-.tkrow button.mon[aria-pressed="false"] { color: var(--muted); }
+.tkrow input.vol { width: 84px; height: 20px; padding: 0; border: 0; background: none; cursor: pointer; }
+.tkrow input.vol:disabled { cursor: default; opacity: .35; }
 .song .tkdrawer { grid-column: 1 / -1; padding: 4px 0 2px; }
 #takesPanel { gap: 8px; padding: 10px 14px; }
 @media (max-width: 600px) { .tkrow { grid-template-columns: auto minmax(0, 1fr) auto; } .tkrow .ren { display: none; } .tkrow .tkname { white-space: normal; } }
@@ -874,11 +874,13 @@ let sources = [];
 function src(buf, when, offset, loop, gain) {
   const n = ctx.createBufferSource(); n.buffer = buf; n.loop = !!loop;
   let dest = out; if (gain != null) { const g = ctx.createGain(); g.gain.value = gain; g.connect(out); dest = g; }
-  n.connect(dest);
+  n.connect(dest); n._g = dest === out ? null : dest;
   if (offset < 0) { when -= offset; offset = 0; }
   n.start(Math.max(when, ctx.currentTime), Math.max(0, offset || 0)); sources.push(n); return n;
 }
 function stopAll() { sources.forEach(s => { try { s.onended = null; s.stop(); } catch (e) {} try { s.disconnect(); } catch (e) {} }); sources = []; }
+// a singer's or guitarist's take, at the volume set in the playlist (the slider can move it while it plays)
+function takeSrc(t, buf, when, offset, loop) { const n = src(buf, when, offset, loop, takeGain(takeVol(t))); n._take = t.id; return n; }
 function makeClick(accent) {
   // woodblock, like the sets' Count-in track: a hollow tone with an inharmonic overtone and a fast decay
   const sr = ctx.sampleRate, n = Math.round(sr * 0.12), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0), f = accent ? 1560 : 1040;
@@ -1014,10 +1016,10 @@ function loadTake(t) {
 
 // ---------------- playlists ----------------
 // "Original" plays the show as built (guide vocal, no takes). A playlist is one person's choice of takes per song:
-// any number of vocal and guitar takes can be ticked and they all play together; each has a name and Monitor
-// on/off (off = stays in the playlist but silent, in playback and while recording). The owner edits it; others
+// any number of vocal and guitar takes can be ticked and they all play together; each has a name and a
+// volume (at 0 it stays in the playlist but is silent, in playback and while recording). The owner edits it; others
 // can play it or copy it. A take someone can't hear (private, or removed) is skipped: the standard track plays.
-let PLAYLISTS = [];          // {id, handle, name, hidden, data: {songs: {"1-03": [{id, mon, name}]}}, mine, updated}
+let PLAYLISTS = [];          // {id, handle, name, hidden, data: {songs: {"1-03": [{id, mon, vol, name}]}}, mine, updated}; mon false = volume 0
 let PL_LOCAL = !BACKEND_URL; // the library can't store playlists (a local copy, or Code.gs not updated yet): kept in this browser
 let plId = store.get("mp_pl") || "";
 let takesOpen = -1;          // running-order row whose take list is open
@@ -1025,11 +1027,41 @@ const curPL = () => PLAYLISTS.find(p => p.id === plId) || null;
 const songKey = i => key(act, SONGS[i].n);
 const plEntries = i => { const p = curPL(); return p ? (p.data.songs[songKey(i)] || []) : []; };
 const plEntry = (i, id) => plEntries(i).find(e => e.id === id);
-// the takes that sound for song i: ticked, Monitor on, and audible to this person
+// the takes that sound for song i: ticked, volume above 0, and audible to this person
 function liveTakes(i, kind) {
-  // home page: the song's boxes decide; every take the playlist ticks plays (Monitor is the work area's switch)
+  // home page: the song's boxes decide; every take the playlist ticks plays (volume 0 silences it in the work area only)
   if (home()) { const o = hOpt(i); return plEntries(i).map(e => takeById(e.id)).filter(t => t && (!kind || t.kind === kind) && (t.kind === "vocal" ? o.track && o.vocal : t.kind === "solo" ? o.gtr : false)); }
   return plEntries(i).filter(e => e.mon).map(e => takeById(e.id)).filter(t => t && (!kind || t.kind === kind));
+}
+// Take volume: 1 = as recorded, up to VOL_MAX. Squared, so the slider feels even to the ear (VOL_MAX is about +6 dB).
+// Also kept in this browser, because a takes library without the "vol" field drops it.
+const VOL_MAX = 1.4, takeGain = v => v * v;
+const okVol = v => typeof v === "number" && v > 0 && v <= VOL_MAX;
+const TAKE_VOLS = (() => { try { return JSON.parse(store.get("mp_takevol") || "{}") || {}; } catch (e) { return {}; } })();
+function entryVol(e) { return e && okVol(e.vol) ? e.vol : 1; }
+function takeVol(t) { const p = curPL(); return entryVol(p && (p.data.songs[key(t.act, t.song)] || []).find(e => e.id === t.id)); }
+// while the slider moves: what's playing follows at once
+function liveVol(id, v) {
+  sources.forEach(n => { if (n._take === id && n._g) n._g.gain.setTargetAtTime(takeGain(v), ctx.currentTime, 0.015); });
+  document.querySelectorAll("input.vol").forEach(r => { if (r.dataset.take === id) { r.value = Math.round(v * 100); volText(r); } });
+}
+function volText(r) { const t = +r.value ? r.value + "%" : "silent"; r.setAttribute("aria-valuetext", t); r.title = "Volume: " + t + ". Double-click for 100%, as recorded."; }
+// when the slider is let go: save. Only going to or from 0 changes which takes play (a silent vocal brings back the guide vocal).
+function setTakeVol(i, id, v) {
+  const p = curPL(), e = plEntry(i, id); if (!p || !p.mine || !e) return;
+  const was = e.mon; e.mon = v > 0;
+  if (v > 0) { e.vol = TAKE_VOLS[id] = v; store.set("mp_takevol", JSON.stringify(TAKE_VOLS)); }
+  savePL(p); liveVol(id, v);
+  if (was === e.mon) return;
+  if (rec.state === "recording") {
+    document.querySelectorAll("input.vol").forEach(r => { if (r.dataset.take === id) r.closest(".tkrow").classList.toggle("off", !e.mon); });
+    if (e.mon && !sources.some(n => n._take === id)) plNote("You'll hear that take from your next recording.");
+    return;
+  }
+  const f = document.activeElement, box = f && f.dataset && f.dataset.take === id && f.closest("#takesPanel") ? "#takesPanel" : "#songs";
+  const had = !!(f && f.dataset && f.dataset.take === id);
+  onTakesChanged(i);
+  if (had) document.querySelectorAll(box + " input.vol").forEach(r => { if (r.dataset.take === id) r.focus({ preventScroll: true }); });
 }
 function takeName(t, i) { const e = i != null && plEntry(i, t.id); return e && e.name ? e.name : t.handle; }
 function localPLs() { try { return JSON.parse(store.get("mp_playlists") || "[]"); } catch (e) { return []; } }
@@ -1041,6 +1073,7 @@ function mergePlaylists(remote) {
   pending.forEach(p => { const k = list.findIndex(x => x.id === p.id); if (k >= 0) list[k] = p; else list.push(p); });
   PLAYLISTS = list;
   PLAYLISTS.forEach(p => { if (!p.data.opts) { const o = keptOpts(p.id); if (o) p.data.opts = o; } });
+  PLAYLISTS.forEach(p => { if (p.mine) Object.values(p.data.songs).forEach(l => l.forEach(e => { if (!okVol(e.vol) && okVol(TAKE_VOLS[e.id])) e.vol = TAKE_VOLS[e.id]; })); });
   if (plId && !curPL()) { plId = ""; store.set("mp_pl", ""); }
   hLoad(true);
 }
@@ -1122,7 +1155,7 @@ $("plDel").onclick = async () => {
   else if (!/^new-/.test(p.id)) { try { await api("removePlaylist", { id: p.id }); } catch (e) { plNote("Couldn't delete it (" + e.message + ")."); } }
   setPL("");
 };
-// Ticking, Monitor and names, for song i
+// Ticking and names, for song i (volume: setTakeVol)
 function editTake(i, id, fn) {
   if (rec.state === "recording") { plNote("Change takes after you stop recording."); renderSongs(); return; }
   const p = ownPL(), k = songKey(i), list = p.data.songs[k] || (p.data.songs[k] = []);
@@ -1159,11 +1192,14 @@ function takesList(i) {
       const ren = mk("button", "ren", "Rename"); ren.disabled = !own || !e;
       ren.title = e ? "Name this take in your playlist" : "Tick the take first";
       ren.onclick = () => { const v = prompt("Name for this take in your playlist", (e && e.name) || t.handle); if (v != null) editTake(i, t.id, x => { x.name = v.trim().slice(0, 40); }); };
-      const mon = mk("button", "mon", "Monitor " + (e && !e.mon ? "off" : "on")); mon.disabled = !own || !e;
-      mon.setAttribute("aria-pressed", String(!!e && e.mon));
-      mon.title = "On: you hear this take, in playback and while you record. Off: it stays in the playlist but is silent.";
-      mon.onclick = () => editTake(i, t.id, x => { x.mon = !x.mon; });
-      row.append(cb, nm, ren, mon); box.append(row);
+      const vol = mk("input", "vol"); vol.type = "range"; vol.min = 0; vol.max = VOL_MAX * 100; vol.step = 1;
+      vol.value = e && !e.mon ? 0 : Math.round(entryVol(e) * 100); vol.disabled = !own || !e; vol.dataset.take = t.id;
+      vol.setAttribute("aria-label", "Volume of " + takeLabel(t)); volText(vol);
+      if (!e) vol.title = "Tick the take first";
+      vol.oninput = () => liveVol(t.id, vol.value / 100);
+      vol.onchange = () => setTakeVol(i, t.id, vol.value / 100);
+      vol.ondblclick = () => setTakeVol(i, t.id, 1);
+      row.append(cb, nm, ren, vol); box.append(row);
     });
   });
   const gone = plEntries(i).filter(e => !takeById(e.id)).length;
@@ -1176,7 +1212,7 @@ function takesSummary(i) {
   const v = liveTakes(i, "vocal"), g = liveTakes(i, "solo"), n = plEntries(i).length;
   if (!n) return "Takes";
   const part = (xs, l) => xs.length ? l + ": " + xs.map(t => takeName(t, i)).join(", ") : "";
-  return [part(v, "Vox"), part(g, "Gtr")].filter(String).join(" · ") || n + " muted";
+  return [part(v, "Vox"), part(g, "Gtr")].filter(String).join(" · ") || n + " silent";
 }
 function renderTakesPanel() {
   const open = !$("takesPanel").hidden;
@@ -1474,7 +1510,7 @@ function takePasses(t, k, s) { return Math.max(1, Math.round((k === "songloop" ?
 function loopLayer(t, buf, k, when, s, from) {
   const st = (k === "songloop" ? s.dur : 0) + (t.offset || 0), end = Math.min(buf.duration, st + takePasses(t, k, s) * s.loopDur);
   if (end - st < 0.5) return null;
-  const n = src(buf, when, st + ((from || 0) % (end - st)), true); n.loopStart = st; n.loopEnd = end; return n;
+  const n = takeSrc(t, buf, when, st + ((from || 0) % (end - st)), true); n.loopStart = st; n.loopEnd = end; return n;
 }
 function stopEverything() { midiStop(false); run++; clearTimeout(timer); stopAll(); playing = false; loopMode = false; if (headStall) { headStall = false; ctx.resume(); } }
 
@@ -1531,14 +1567,14 @@ async function playSong(i, pos, my) {
   const t0 = ctx.currentTime + 0.08, st = t0 - pos;
   const head = song.duration < SONGS[i].dur - 1 && pos < p.dur ? src(song, t0, pos) : null;
   if (!head && pos < p.dur) src(song, t0, pos);
-  if (pos < p.dur) vocBs.forEach((b, j) => { const o = pos + (vts[j].offset || 0); if (o < b.duration) src(b, t0, o).stop(st + p.dur + 0.5); });
+  if (pos < p.dur) vocBs.forEach((b, j) => { const o = pos + (vts[j].offset || 0); if (o < b.duration) takeSrc(vts[j], b, t0, o).stop(st + p.dur + 0.5); });
   const into = Math.max(0, pos - p.loopAt), at = Math.max(st + p.loopAt, t0);
   if (p.loopOn && (p.forever || pos < p.end)) { const l = src(loopB, at, into % SONGS[i].loopDur, true); if (!p.forever) l.stop(st + p.end); }
   p.takes.forEach((g, j) => {
     const b = takeBs[j], off = g.t.offset || 0; let n = null;
-    if (g.k === "loop") { if (p.forever || into + off < b.duration) n = p.forever ? loopLayer(g.t, b, g.k, at, SONGS[i], into) : src(b, at, into + off); }
+    if (g.k === "loop") { if (p.forever || into + off < b.duration) n = p.forever ? loopLayer(g.t, b, g.k, at, SONGS[i], into) : takeSrc(g.t, b, at, into + off); }
     else if (p.forever && g.k === "songloop" && pos >= p.loopAt) n = loopLayer(g.t, b, g.k, at, SONGS[i], into);
-    else if (pos + off < b.duration) n = src(b, t0, pos + off);
+    else if (pos + off < b.duration) n = takeSrc(g.t, b, t0, pos + off);
     if (n && !p.forever) n.stop(st + (p.loopOn ? p.end : p.dur + 0.5));
   });
   p.dl = [];
@@ -2152,7 +2188,7 @@ $("recGo").onclick = async () => {
     $("pos").innerHTML = "<b>Recording</b> · " + fmtT(t) + what;
   }, 200);
 };
-// Overdubbing: the playlist's takes with Monitor on play along while you record and when you listen back.
+// Overdubbing: the playlist's takes with their volume above 0 play along while you record and when you listen back.
 async function alongBufs(i) {
   if (AUD) return [];   // auditions are over the song only
   const ts = liveTakes(i).filter(t => t.kind === "vocal" || t.kind === "solo");
@@ -2164,14 +2200,14 @@ function playAlong(i, along, songAt, loopAt) {
   const s = SONGS[i];
   (along || []).forEach(({ t, k, b }) => {
     // a Song + Loop take plays its song part, then its Loop passes go round with the Loop (same buffer, no seam)
-    if (songAt != null && k !== "loop") src(b, songAt, t.offset || 0).stop(songAt + s.dur + (loopAt != null && k === "songloop" ? 0 : 0.5));
+    if (songAt != null && k !== "loop") takeSrc(t, b, songAt, t.offset || 0).stop(songAt + s.dur + (loopAt != null && k === "songloop" ? 0 : 0.5));
     if (loopAt != null && k !== "song") loopLayer(t, b, k, loopAt, s);
   });
 }
 function alongText(i) {
   if (AUD) return "";
   const ts = liveTakes(i).filter(t => t.kind === "vocal" || t.kind === "solo");
-  return ts.length ? " Playing along (Monitor on): " + ts.map(t => takeName(t, i) + (t.kind === "vocal" ? " vocal" : " guitar")).join(", ") + "." : "";
+  return ts.length ? " Playing along (set each volume in the take list): " + ts.map(t => takeName(t, i) + (t.kind === "vocal" ? " vocal" : " guitar")).join(", ") + "." : "";
 }
 function stopRecording() {
   if (rec.state !== "recording") return;
@@ -2243,7 +2279,7 @@ $("recSave").onclick = async () => {
     if (rec.kind === "synth") picks.synth[key(rec.act, s.n)] = j.id;
     else if (rec.act === act) { const solo = rec.kind === "solo"; editTake(rec.i, j.id, x => { if (solo) x.mon = false; }); where = " and ticked in your playlist “" + curPL().name + "”"; }
     renderSongs(); renderSynthTakes();
-    $("recNote").textContent = "Saved" + where + (!where ? "" : rec.kind === "solo" ? ", with Monitor off so it doesn't play under your next solo" : ", so the next take you record plays along with it") + "." + ($("recPrivacy").value === "private" ? " Only you and Brian can hear it." : "");
+    $("recNote").textContent = "Saved" + where + (!where ? "" : rec.kind === "solo" ? ", with its volume at 0 so it doesn't play under your next solo" : ", so the next take you record plays along with it") + "." + ($("recPrivacy").value === "private" ? " Only you and Brian can hear it." : "");
   } catch (e) {
     $("recSave").disabled = false;
     $("recNote").textContent = "Couldn't save the take (" + e.message + "). Try again in a moment.";
