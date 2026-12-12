@@ -771,7 +771,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
     <div class="mtracks" id="midiRows"></div>
     <input type="file" id="synthFile" accept="audio/*,.wav,.aif,.aiff,.mp3,.m4a,.flac" hidden>
     <p class="note" id="midiNote2" aria-live="polite"></p>
-    <p class="note" id="midiNote">Each file starts at the 2-bar count-in, like the Band audio, and carries the song's tempo and meter. Strings are on MIDI channels 1–6 (1st = high E), Syn1 on 7. Tap a track name to mute it. Build your sounds, then record or upload your part on Syn2 — export it from the start of the count-in so it lines up.</p>
+    <p class="note" id="midiNote">Each file starts at the 1-bar count-in, like the Band audio, and carries the song's tempo and meter. Strings are on MIDI channels 1–6 (1st = high E), Syn1 on 7. Tap a track name to mute it. Build your sounds, then record or upload your part on Syn2 — export it from the start of the count-in so it lines up.</p>
   </section>
 
   <dialog class="panel rvdlg" id="reviewPanel" aria-label="Script edits">
@@ -961,11 +961,23 @@ async function refreshTakes() {
     else if (document.body.classList.contains("locked")) $("gNote").textContent = "Couldn't reach the player's server. Check your connection and reload.";
     else setStatus("Couldn't reach the takes library. Playback still works.");
   }
-  TAKES = LEGACY_TAKES.concat(remote);
+  TAKES = LEGACY_TAKES.concat(remote); TAKES.forEach(fixOldTake);
   for (const t of TAKES) if (t.handle && !PLAYERS.some(p => p.toLowerCase() === t.handle.toLowerCase())) PLAYERS.push(t.handle);
   PLAYERS.sort((a, b) => a.localeCompare(b));
   renderPlaylists(); renderSongs(); renderWho(); fillPlayers(); onComments(); renderSynthTakes();
   if (plan && !playing) renderNow();
+}
+// Until COUNTIN_CUT every song file opened with a 2-bar count-in; now it is 1 bar (and Act 1's Sleeping in the
+// Studio lost 5 beats of silence after "Wake up!"). A take recorded over a whole song before then starts a bar
+// earlier in its file than the song does now: skip that bar. Takes of Loop passes only are unchanged.
+const COUNTIN_CUT = new Date("2099-01-01T00:00:00Z");   // set to the moment the 1-bar files go live
+function fixOldTake(t) {
+  if (!t || t._ci || !t.created || !(new Date(t.created) < COUNTIN_CUT)) return;
+  const s = ACTS[String(t.act)] && ACTS[String(t.act)].songs.find(x => x.n === t.song); if (!s) return;
+  t._ci = true;
+  const bar = s.meter * 60 / s.bpm, gap = String(t.act) === "1" && s.n === "02" ? 5 * 60 / s.bpm : 0;
+  if (t.kind === "solo" && (t.mode === "loop" || (!t.mode && t.dur <= s.dur + bar + gap))) return;
+  t.offset = (t.offset || 0) + bar; t.dur = Math.max(0, t.dur - bar - gap);
 }
 function takesFor(i, kind) { const n = SONGS[i].n; return TAKES.filter(t => String(t.act) === act && t.song === n && t.kind === kind); }
 function takeById(id) { return TAKES.find(t => t.id === id); }
@@ -2364,7 +2376,7 @@ function midiTick() {
 function midiShowPos(p) {
   const s = SONGS[cur], spb = 60 / s.bpm, beats = Math.max(0, p) / spb, end = M.end || s.dur;
   $("midiRows").style.setProperty("--ph", Math.max(0, Math.min(100, p / end * 100)) + "%");
-  $("midiPos").textContent = (p < 2 * s.meter * spb ? "Count-in · " : "Bar " + (Math.floor(beats / s.meter) + 1) + " · ") + fmtT(p) + " / " + fmtT(end);
+  $("midiPos").textContent = (p < s.meter * spb ? "Count-in · " : "Bar " + (Math.floor(beats / s.meter) + 1) + " · ") + fmtT(p) + " / " + fmtT(end);
 }
 function midiSeek(f) {
   const p = Math.max(0, Math.min((M.end || SONGS[cur].dur) - 0.05, f * (M.end || SONGS[cur].dur)));
@@ -2378,7 +2390,7 @@ function drawLane(cv, tr, data, buf) {
   cv.width = W; cv.height = H; const c = cv.getContext("2d"); c.clearRect(0, 0, W, H);
   const end = (data && data.end) || SONGS[cur].dur;
   // count-in shading
-  const s = SONGS[cur], ci = 2 * s.meter * 60 / s.bpm;
+  const s = SONGS[cur], ci = s.meter * 60 / s.bpm;
   c.fillStyle = cssVar("--line"); c.globalAlpha = 0.35; c.fillRect(0, 0, ci / end * W, H); c.globalAlpha = 1;
   if (buf) {
     const d = buf.getChannelData(0), step = Math.max(1, Math.floor(d.length / W)), off = Math.round(((tr.offset || 0)) * buf.sampleRate);
