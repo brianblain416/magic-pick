@@ -332,6 +332,7 @@ body.landing > #gate, body.landing > main.wrap { display: none !important; }
 body.intro > #intro { display: block; }
 body.intro > #landing, body.intro > #gate, body.intro > main.wrap { display: none !important; }
 .iwrap { max-width: 980px; margin: 0 auto; padding: 22px 16px 48px; }
+.iwrap .ibyline { margin: -10px 0 16px; font-size: 17px; font-style: italic; color: var(--muted); }
 .iwrap h1 { margin: 0 0 16px; font-size: clamp(30px, 7vw, 42px); }
 .iwelcome { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 6px; padding: 14px 18px; font-size: 17px; line-height: 1.55; }
 .ihero { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 18px; align-items: start; }
@@ -339,6 +340,7 @@ body.intro > #landing, body.intro > #gate, body.intro > main.wrap { display: non
 @media (max-width: 640px) { .ihero { grid-template-columns: 140px minmax(0, 1fr); gap: 12px; } }
 .iwelcome p { margin: 0 0 10px; } .iwelcome p:last-child { margin: 0; }
 .iwelcome .ismall { font-size: 15px; color: var(--muted); }
+.iwelcome .iwarn { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0; }
 .iwrap a { color: var(--accent); }
 .iwrap .ibig { font-weight: 800; letter-spacing: .03em; }
 #iScenario, .inext, #intro .lpLinks { max-width: 760px; }
@@ -451,13 +453,16 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
 <section id="intro" aria-label="Welcome">
   <div class="iwrap">
     <h1>The Magic Pick</h1>
+    <p class="ibyline">Music, lyrics and book by Brian Blain</p>
     <div class="ihero">
     <img src="backstage-pick.webp" width="832" height="952" alt="Backstage among the road cases: Robbie sits with his electric guitar, looking at the glowing pick in his hand, while Clive, wild-haired with an acoustic guitar, and Melissa look on.">
     <div class="iwelcome">
-      <p>Welcome to the Magic Pick Workshop. <a href="#iScenario" class="ibig">START HERE</a> with the scenario, which includes the first minute of each song.</p>
-      <p>If you want to hear the full songs with or without the dialogue and with or without the guitar solos, click <a href="?play" class="ibig toPlayer">HERE</a>.</p>
+      <p>Welcome to the Magic Pick Workshop.</p>
+      <p>The Magic Pick is not your typical musical. It’s a <strong>guitar musical</strong>: the three principal characters play guitar throughout, trading solos as the story unfolds. The songs are a time capsule from the ’70s and the story is a great parable for the current love/hate relationship musicians have with A.I.</p>
+      <p>You can play through the whole musical <a href="?play" class="ibig toPlayer">HERE</a>, with or without the dialogue and with or without the guitar solos. For a quick overview, <a href="#iScenario" class="ibig">START HERE</a> with the scenario below, where you can click any song title to hear its first minute.</p>
+      <p class="iwarn"><strong>Please keep in mind, this is a work-in-progress:</strong> everything you hear is a scratch track, with guide vocals and placeholder dialogue. These are not the finished recordings, and they are not the cast.</p>
       <p>And if you’re here to <a href="?audition">audition</a> for one of the parts, you can record a vocal or guitar take(s) and save it to your personal playlist, and if you want, make it “private”.</p>
-      <p class="ismall">I am continuously adding and changing stuff. Make sure you refresh your browser every time you come back. Please note it is a work-in-progress with scratch tracks and guide vocals, but I am glad to share it with my “early investors” and anyone else who would like to help me take this project to the next level.</p>
+      <p class="ismall">I am continuously adding and changing stuff, so refresh your browser every time you come back.</p>
     </div>
     </div>
     <div id="iScenario"><p class="note">Loading the scenario…</p></div>
