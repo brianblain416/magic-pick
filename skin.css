@@ -1,0 +1,85 @@
+/* The site's skin since 25 Dec 2026: a plain printed form (Brian's pick, C). Loaded last on every page, over the older purple
+   styles in index.html and pages.css. Remove the skin.css links to go back. */
+/* shared by the three skins: white page, black text, nothing rounded, glowing or filled */
+:root, :root[data-theme="dark"], :root[data-theme="light"] {
+  --bg:#fff; --panel:#fff; --well:#fff; --ctl:#fff; --display-bg:#fff; --hi:#eee; --handle:#888;
+  --ink:#000; --muted:#555; --line:#999; --accent:#00c; --accent-ink:#fff; --spot:#ffef9e; --spot-ink:#000; --play:#fff;
+  --solo:#8a5a00; --rec:#b00000; --sel:#ddd; --robbie:#0b4f8a; --melissa:#9c1550; --clive:#6b4a00; color-scheme: light !important;
+}
+html, body { background:#fff; }
+*, *::before, *::after { border-radius:0 !important; box-shadow:none !important; text-shadow:none !important; }
+h1, #intro h1, .hhead h1, .top h1, #audition h1, #gate h1 { font-size:24px; line-height:1.2; letter-spacing:0; text-transform:none; }
+h2, #iSynopsis h2, .nptitle h2 { font-size:17px; letter-spacing:0; text-transform:none; color:var(--ink); line-height:1.3; }
+.iwrap .ibyline { margin:-8px 0 16px; font-size:inherit; }
+.eyebrow, .sub-h, .hgrid th, .plbar .pl, .tkhead, .rv-where, .cmt .h, .pick span, .stage, .hlines .hlhead, .habout .lpEye, .auHead, .cast b, .dlgline .who { letter-spacing:0; text-transform:none; }
+.iwelcome, #iSynopsis, .inext { font-size:inherit; line-height:1.5; }
+.iwrap .ibig { font-weight:inherit; letter-spacing:0; }
+button, a.btn, button.primary, .seg button { background:#f4f4f4; color:#000; border-color:#777; font-weight:400; }
+button.primary { font-weight:700; border-color:#000; }
+button:hover:not(:disabled), a.btn:hover, button.primary:hover:not(:disabled) { background:#e4e4e4; border-color:#000; }
+button:disabled, .hbar #hSave:disabled { color:#999; background:#fff; border-color:#ccc; opacity:1; }
+.seg button[aria-pressed="true"], button[aria-pressed="true"].toggle, .tabs button[aria-pressed="true"] { background:#000; color:#fff; border-color:#000; }
+.seg button[aria-pressed="true"].looping { background:#000; color:#fff; animation:none; }
+#recMenu button[aria-current="page"], button.rec.on { background:var(--rec); color:#fff; }
+.stage.solo, .stage.dlg, .stage.count { background:#ddd; color:#000; border-color:#777; }
+.nphead .pos b { color:#000; }
+.bar i, .hprog i { background:#000; } .hprog { background:#ddd; }
+.bar .soloZone { background:#999; }
+.meter i { background:var(--rec); } .auMeter { border:1px solid #777; } .auMeter i { background:#000; }
+.hbar, .hbar select { background:#fff; }
+.hwrap, .iwelcome, .ihero img { border-radius:0; }
+.hgrid .hsong button, .song .name { background:none !important; border:0; }
+.hgrid tr.cur td, .song.cur { background:var(--spot); } .hgrid tr.cur .hsong button { color:#000; font-weight:700; }
+.hgrid tr.hlyr td { background:#fff; }
+.hgrid input[type=checkbox], .hgrid .gtr { width:16px; height:16px; accent-color:#333; }
+.line .tx { text-transform:none; letter-spacing:0; font-size:16px; font-weight:400; color:#333; }
+.line:not(.now):hover, .back:hover { background:#f4f4f4; color:#000; }
+.iwelcome { border:0; padding:0; } .iwelcome .ismall { font-size:inherit; }
+a.clip { font-weight:400; border-bottom:0; text-decoration:underline; } a.clip.on { color:#000; font-weight:700; }
+.cast li, .draft { background:#fff; } .disc a, .disc img { border-radius:50% !important; }
+.foot a, .lpLinks .copy a { color:var(--accent); }
+.songs li { border-bottom-color:#ccc; }
+.auCard { border-left-width:1px; } .auCard b { font-size:17px; }
+.back { background:none; border:0; padding:0; text-decoration:underline; color:var(--accent); }
+/* C - Printed form: boxes, ruled lines and small field labels, like a call sheet */
+:root { --display:"Helvetica Neue",Helvetica,Arial,sans-serif; --body:"Helvetica Neue",Helvetica,Arial,sans-serif; --mono:"Helvetica Neue",Helvetica,Arial,sans-serif;
+  --accent:#000; --muted:#444; --line:#000; --spot:#e8e8e8; }
+body { font-size:14px; }
+.hbody, .iwrap { max-width:940px; gap:0; }
+h1, #intro h1, .hhead h1 { font-size:22px; font-weight:700; border:2px solid #000; padding:10px 12px; margin:0; }
+.hhead { gap:8px; margin-top:16px; }
+.iwrap .ibyline { margin:0; padding:6px 12px; border:2px solid #000; border-top:0; font-style:normal; font-size:14px; }
+.ihero { gap:0; border:2px solid #000; border-top:0; grid-template-columns:220px minmax(0,1fr); align-items:stretch; }
+.ihero img { border:0; padding:10px; align-self:start; } .iwelcome { border-left:1px solid #000; padding:0; }
+.iwelcome p, .iwelcome p:last-child { margin:0; padding:9px 12px; border-bottom:1px solid #000; } .iwelcome p:last-child { border-bottom:0; }
+.iwelcome .iwarn { border-top:0; background:#eee; }
+#iSynopsis, .inext, #intro .lpLinks { max-width:none; }
+#iSynopsis h2, h2 { font-size:13px; font-weight:700; background:#000; color:#fff; padding:4px 12px; margin:22px 0 8px; } 
+.nptitle h2, .rvdlg h2 { background:none; color:#000; padding:0; margin:0; font-size:17px; }
+.hbar { margin:0; padding:0 0 3px; gap:0; border:2px solid #000; }
+.hbar > * { padding:8px 10px; } .hbar > .hgrp + .hgrp { border-left:1px solid #000; } .hbar .hprog { padding:0; }
+.hbar .seg { border:0; border-right:1px solid #000; } .hbar .hend { margin-left:auto; }
+button, a.btn, button.primary, .seg button { background:#fff; border-color:#000; } .seg button { border:1px solid #000; } .seg { gap:0; }
+button.primary { border-width:2px; }
+#hNote { padding:6px 0; }
+.hwrap { border:2px solid #000; } .hgrid { font-size:14px; }
+.hgrid th { background:#eee; color:#000; font-size:11px; border-left:1px solid #000; text-align:center; } .hgrid th:first-child, .hgrid td:first-child { border-left:0; }
+.hgrid td { border-left:1px solid #000; padding:3px 6px; } .hgrid tr.hlyr td { border-left:0; border-top:1px solid #000; }
+.hgrid .hsong button { font-size:14px; font-weight:400; padding:2px 0; } .hgrid .hsong small { font-size:11px; margin-top:-2px; }
+.hbody > .note, .habout, .lpLinks { margin-top:12px; }
+.panel { border:2px solid #000; } .wrap { gap:0; } .wrap > .panel + .panel, .wrap > .panel { margin-top:-2px; } .plbar { border:2px solid #000; padding:8px 12px; margin:8px 0 2px; }
+#gate { border:2px solid #000; background:#fff; } label.f, #gate label { color:#000; font-size:12px; }
+select, input, textarea { border-color:#000; }
+.line { border-bottom:1px solid #ddd; } .cast li { border-color:#000; margin-top:-1px; } .cast { gap:0; }
+@media (max-width:640px) { .ihero { grid-template-columns:110px minmax(0,1fr); } .ihero img { padding:6px; } .hbar > .hgrp + .hgrp { border-left:0; border-top:1px solid #000; } .hbar .hend { margin-left:0; flex:1 1 100%; } .hbar > .hgrp { flex:1 1 auto; } .hbar .seg { border-right:0; } .hgrid td { padding:4px 2px; } .hgrid .hsong button { font-size:13px; } .hgrid .hsong small { display:none; } }
+.iwelcome .iwarn { padding:9px 12px; }
+.hbody { max-width:980px; } .hbar { flex-wrap:nowrap; } .hbar > * { padding:8px; } .hbar .hgrp { gap:5px; flex-wrap:nowrap; } .hbar select { min-width:150px; font-size:14px; } .hbar button { font-size:14px; padding:5px 9px; }
+@media (max-width:900px) { .hbar { flex-wrap:wrap; } }
+@media (max-width:640px) { .hbar .hpl { flex:1 1 100%; } .hbar select { min-width:0; font-size:14px; } .hbar .hpl button { padding-left:7px; padding-right:7px; } .hgrid .hloop select { width:36px; } .hgrid td { padding-left:1px; padding-right:1px; } .hgrid th { padding-left:1px; padding-right:1px; } }
+
+.prod { border:1px solid #000; padding:6px 12px; margin:14px 0 !important; }
+.top h1 { border:0; padding:4px 0; }
+.ctl { flex-wrap:wrap; overflow:visible; } .ctl .seg button { font-weight:400; } .ctl .seg { border:0; } .ctl .seg button + button { border-left:0; }
+#what button { font-weight:400; }
+label.f, label.f select, label.f input { min-width:0; width:100%; }
+.signbox label.f { width:auto; }
