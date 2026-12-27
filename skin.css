@@ -48,7 +48,7 @@ body { font-size:14px; }
 .hbody, .iwrap { max-width:940px; gap:0; }
 h1, #intro h1, .hhead h1 { font-size:22px; font-weight:700; border:2px solid #000; padding:10px 12px; margin:0; }
 .hhead { gap:8px; margin-top:16px; }
-.iwrap .ibyline { margin:0; padding:6px 12px; border:2px solid #000; border-top:0; font-style:normal; font-size:14px; }
+.iwrap .ibyline { margin:0; padding:6px 12px; border:2px solid #000; border-top:0; font-style:normal; font-size:14px; display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 24px; }
 .ihero { gap:0; border:2px solid #000; border-top:0; grid-template-columns:220px minmax(0,1fr); align-items:stretch; }
 .ihero img { border:0; padding:10px; align-self:start; } .iwelcome { border-left:1px solid #000; padding:0; }
 .iwelcome p, .iwelcome p:last-child { margin:0; padding:9px 12px; border-bottom:1px solid #000; } .iwelcome p:last-child { border-bottom:0; }

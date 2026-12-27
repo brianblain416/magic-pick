@@ -411,6 +411,25 @@ body.listen #lyrPanel { order: 1; } body.listen #roPanel { order: 2; }
 #gate input { font: inherit; font-size: 16px; padding: 8px 10px; }
 #gate .gnote:empty { display: none; }
 @media (max-width: 520px) { #gate { margin: 24px 16px; } }
+/* the Loop display: a block per beat, and a line that fills once per pass */
+.lpv { display: flex; flex-wrap: wrap; gap: 6px; }
+.lpv[hidden] { display: none; }
+.lpv b { flex: 1 1 0; height: 34px; display: grid; place-items: center; border: 1px solid var(--ink); background: var(--panel); color: var(--muted); font-size: 16px; }
+.lpv b.on { background: var(--ink); color: var(--panel); }
+.lpv span { flex: 1 1 100%; height: 6px; background: var(--sel); overflow: hidden; }
+.lpv span i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+/* wide enough for the countdown, so the column doesn't move when it starts */
+.hgrid .hloop select { width: 84px; }
+/* the same, small, in each song's Guitar loop cell */
+.lpm { display: inline-flex; flex-wrap: wrap; gap: 2px; width: 46px; flex: none; }
+.lpm b { flex: 1 1 0; height: 9px; box-sizing: border-box; border: 1px solid var(--handle); font-size: 0; }
+.lpm b.on { background: var(--ink); border-color: var(--ink); }
+.lpm span { flex: 1 1 100%; height: 3px; background: var(--sel); overflow: hidden; }
+.lpm span i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
+.hgrid tr.cur .lpm b:not(.on) { background: var(--panel); }
+.hgrid tr.cur .lpm span { background: var(--panel); }
+@media (max-width: 640px) { .hgrid .hloop { display: inline-grid; grid-template-columns: auto auto; } .lpm { grid-column: 1 / -1; width: 100%; }
+  .hgrid .hloop select { width: 54px !important; -webkit-appearance: none; appearance: none; text-align: center; text-align-last: center; font-size: 12px; padding: 3px 0; } }
 /* the mode button lights amber (like the LOOP badge) while the Loop is sounding, with a flash as the song rolls into it */
 .seg button[aria-pressed="true"].looping { background: var(--solo); color: #000001; box-shadow: 0 0 10px var(--solo); animation: loopIn .7s ease-out; }
 @keyframes loopIn { 0% { background: #fff; box-shadow: 0 0 22px var(--solo); } 100% { background: var(--solo); box-shadow: 0 0 10px var(--solo); } }
@@ -458,7 +477,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
 <section id="intro" aria-label="Welcome">
   <div class="iwrap">
     <h1>The Magic Pick</h1>
-    <p class="ibyline">Music, lyrics and book by Brian Blain</p>
+    <p class="ibyline"><span>Music, lyrics and book by Brian Blain</span><span><b>Original Production:</b> EarthStage, Lennoxville Quebec. February 1975</span></p>
     <div class="ihero">
     <img src="backstage-pick.webp" width="832" height="952" alt="Backstage among the road cases: Robbie sits with his electric guitar, looking at the glowing pick in his hand, while Clive, wild-haired with an acoustic guitar, and Melissa look on.">
     <div class="iwelcome">
@@ -510,7 +529,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
         <tbody id="hRows"></tbody>
       </table>
     </div>
-    <p class="note">Tick how you want each song to play: <b>Track</b> is the band, <b>Vocal</b> the guide vocal (or your playlist's vocal takes), <b>Guitar OD</b> your playlist's guitar overdubs, <b>Guitar loop</b> the band vamping after the song as many times as you pick, and <b>Dialogue</b> the spoken lines around the song. Tap a song's name to play from there. Save to keep it as your playlist.</p>
+    <p class="note">Tick how you want each song to play: <b>Track</b> is the band, <b>Vocal</b> the guide vocal (or your playlist's vocal takes), <b>OD</b> your playlist's guitar overdubs, <b>Guitar loop</b> the band vamping after the song as many times as you pick, and <b>Dialogue</b> the spoken lines around the song. Tap a song's name to play from there. Save to keep it as your playlist.</p>
     <details class="habout">
       <summary>About the show</summary>
       <p class="lpEye">A 50-year-old stoner rock musical that amazingly foreshadowed the impact of AI on music today.</p>
@@ -653,6 +672,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
       <button id="through" class="toggle" aria-pressed="true" title="Play every song in the act">Play All</button>
     </div>
     <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="soloZone" id="soloZone" hidden></span><i id="fill"></i></div>
+    <div class="lpv" id="loopView" aria-hidden="true" hidden></div>
     <div class="npfoot"><p class="note" id="status">Press Play. Songs load as you reach them.</p><span class="picks" id="npPicks"><button id="npTakes" class="tkbtn" aria-expanded="false" aria-controls="takesPanel">Takes</button></span></div>
   </section>
 
@@ -1701,6 +1721,7 @@ function setStatus(t) {
     : through ? "Playing all songs." : "Playing this song only.");
 }
 function ui() {
+  loopShow();
   $("play").textContent = playing || loopMode ? "Pause" : "Play";
   $("prev").disabled = cur === 0; $("next").disabled = cur === SONGS.length - 1;
   $("skip").hidden = !(dlg && playing);
@@ -1842,11 +1863,62 @@ function rerenderLines() {
 let loopLit = "";   // which What button is lit for the Loop ("" = none)
 // Write to the page only when the text actually changes (tick runs every frame).
 function setIf(el, prop, v) { if (prop === "width") { if (el.style.width !== v) el.style.width = v; } else if (el[prop] !== v) el[prop] = v; }
+// The Loop display, like a looper pedal's: one block per beat of the bar, the current beat lit, and under them a line
+// that fills over one pass of the Loop and starts again. #loopView is in the work area; the song list has a small one per song (.lpm).
+// loopPos: seconds into the Loop as heard now (below 0 = counting in to it), or null when no Loop is sounding.
+function loopPos() {
+  const lag = ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0;   // what's heard is a little behind the audio clock
+  if (rec.state === "recording") {
+    if (rec.kind !== "solo" || rec.gm === "song") return null;
+    const t = ctx.currentTime - lag - rec.loopT, s = SONGS[rec.i];
+    return t >= 0 || (!rec.full && t >= -2 * s.meter * 60 / s.bpm) ? t : null;
+  }
+  let t = -1;
+  if (loopMode) t = ctx.currentTime - lag - loopStart;
+  else if (plan && plan.loopOn && phase === "song" && (playing || plan.paused)) {
+    const pos = posNow() - (playing ? lag : 0);
+    if (plan.forever || pos < plan.end) t = pos - plan.loopAt;
+  }
+  return t >= 0 ? t : null;
+}
+function loopBlocks(el, s) {   // the blocks and line, unlit
+  el.replaceChildren(...Array.from({ length: s.meter }, (_, k) => mk("b", "", String(k + 1))), mk("span"));
+  el.lastChild.append(mk("i"));
+}
+function loopPaint(el, s, t) {
+  if (el.childElementCount !== s.meter + 1) loopBlocks(el, s);
+  const beats = s.loopBars * s.meter, beat = t == null ? -1 : ((Math.floor(t / s.loopDur * beats) % s.meter) + s.meter) % s.meter;
+  for (let k = 0; k < s.meter; k++) if (el.children[k].classList.contains("on") !== (k === beat)) el.children[k].classList.toggle("on", k === beat);
+  el.lastChild.firstChild.style.transform = "scaleX(" + (t > 0 ? (t % s.loopDur) / s.loopDur : 0).toFixed(4) + ")";
+}
+// a Loop count, going down when there's a set number of passes: "3 of 4" = three to go, this one included
+const passText = (pass, total) => total ? Math.max(1, total - pass + 1) + " of " + total : String(pass);
+let miniOn = null;   // the small display now running in the song list: {el, s}
+// the song list's ×N menu counts the passes down while its Loop plays (4 of 4, 3 of 4 ...); it still works as a menu
+function loopCount(m, t) {
+  const sel = m.parentNode.querySelector("select"), total = t == null || sel.disabled ? 0 : loopMode ? loopPasses : plan.forever ? 0 : plan.passes;
+  const op = sel.options[sel.selectedIndex], now = total && passText(Math.floor(t / SONGS[cur].loopDur) + 1, total);
+  for (const o of sel.options) setIf(o, "textContent", o === op && total ? now : +o.value ? "×" + o.value : "∞");
+}
+function loopShow() {
+  const s = SONGS[cur], t = loopPos();
+  if (home()) {   // each song's own display, in its Guitar loop cell: only the looping song's moves
+    const m = t == null ? null : document.querySelectorAll("#hRows .lpm")[cur] || null;
+    if (miniOn && miniOn.el !== m) { loopPaint(miniOn.el, miniOn.s, null); loopCount(miniOn.el, null); miniOn = null; }
+    if (m) { miniOn = { el: m, s }; loopPaint(m, s, t); loopCount(m, t); }
+    return;
+  }
+  // the work area keeps the display in place whenever a Loop is due, so nothing jumps when it starts
+  const el = $("loopView"), due = rec.state === "recording" ? rec.kind === "solo" && rec.gm !== "song" : ["songloop", "loop"].includes(whatOf(cur));
+  setIf(el, "hidden", t == null && !due);
+  if (!el.hidden) loopPaint(el, s, t);
+}
 let tickIdle = 0;
 function tick() {
   requestAnimationFrame(tick); hTick();
   // While stopped, nothing moves: check four times a second instead of every frame.
   if (!playing && !loopMode && rec.state !== "recording" && ++tickIdle % 15) return;
+  loopShow();
   const s = SONGS[cur], st = $("stage");
   const lit = rec.state !== "recording" && (loopMode || (playing && plan && plan.loopOn && phase === "song" && posNow() >= plan.loopAt));
   const litKey = lit ? what : "";
@@ -1854,7 +1926,7 @@ function tick() {
   if (rec.state === "recording") { /* recorder draws its own status */ }
   else if (loopMode) {
     const el = ctx.currentTime - loopStart, p = el % s.loopDur, spb = 60 / s.bpm, pass = Math.floor(el / s.loopDur) + 1;
-    setIf($("pos"), "innerHTML", "<b>Loop " + (loopPasses ? Math.min(pass, loopPasses) + " of " + loopPasses : pass) + "</b> · " +
+    setIf($("pos"), "innerHTML", "<b>Loop " + passText(pass, loopPasses) + "</b> · " +
       toGo(loopPasses ? loopPasses * s.loopDur - el : s.loopDur - p, spb, s.meter));
     if (loopPasses) setIf($("fill"), "width", Math.min(100, el / (loopPasses * s.loopDur) * 100) + "%");
     setIf(st, "textContent", "Loop"); setIf(st, "className", "stage count");
@@ -1877,7 +1949,7 @@ function tick() {
     else if (p.loopOn) {
       const pass = Math.floor((pos - p.loopAt) / s.loopDur) + 1;
       setIf(st, "textContent", playing ? "Loop" + (p.takes.length ? " · " + p.takes.map(g => takeName(g.t, cur)).join(" + ") : "") : "Paused"); setIf(st, "className", "stage solo");
-      setIf($("pos"), "innerHTML", "<b>Loop " + (p.forever ? pass : Math.min(p.passes, pass) + " of " + p.passes) + "</b> · " +
+      setIf($("pos"), "innerHTML", "<b>Loop " + passText(pass, p.forever ? 0 : p.passes) + "</b> · " +
         toGo(p.forever ? s.loopDur - ((pos - p.loopAt) % s.loopDur) : p.end - pos, p.spb, s.meter));
     }
   }
@@ -2199,7 +2271,7 @@ $("recGo").onclick = async () => {
   $("stage").textContent = "Recording"; $("stage").className = "stage rec";
   rec.ticker = setInterval(() => {
     const t = Math.max(0, ctx.currentTime - rec.t0), lt = ctx.currentTime - rec.loopT;
-    const what = rec.kind !== "solo" || gm === "song" ? " / " + fmtT(s.dur) : lt >= 0 ? " · Loop pass " + (Math.floor(lt / s.loopDur) + 1) + (rec.limit ? " of " + rec.limit : "") : full && t < s.dur ? " · song" : " · count-in";
+    const what = rec.kind !== "solo" || gm === "song" ? " / " + fmtT(s.dur) : lt >= 0 ? " · Loop pass " + passText(Math.floor(lt / s.loopDur) + 1, rec.limit) : full && t < s.dur ? " · song" : " · count-in";
     $("pos").innerHTML = "<b>Recording</b> · " + fmtT(t) + what;
   }, 200);
 };
@@ -2812,7 +2884,7 @@ $("auSend").onclick = async () => {
 // need a subscriber login. Each song's boxes live in the playlist as data.opts["1-03"] = {track, vocal, gtr, loop, loopN, dlg}.
 // (var, not let: the player's start-up code asks for a song's settings before this part of the script has run)
 var hOpts = {}, hDirty = false, hFromHome = false, hNoteT = 0;
-const HCOLS = [["track", "Track"], ["vocal", "Vocal"], ["gtr", "Guitar OD"], ["loop", "Guitar loop"], ["dlg", "Dialogue"]];
+const HCOLS = [["track", "Track"], ["vocal", "Vocal"], ["gtr", "OD"], ["loop", "Guitar loop"], ["dlg", "Dialogue"]];
 const HSHORT = { track: "Track", vocal: "Vox", gtr: "OD", loop: "Loop", dlg: "Dlg" };   // column heads on a phone
 const G_INTRO = $("gIntro").textContent;
 function hOpt(i) {
@@ -2902,7 +2974,8 @@ function hGrid() {
       sel.setAttribute("aria-label", "How many times the loop goes round, " + s.title);
       sel.title = "How many times the loop goes round (∞: until you press Next)";
       sel.onchange = () => { hPut(i, "loopN", +sel.value); hChanged("loopN", i); };
-      w.append(cb, sel); c.append(w); tr.append(c);
+      const lm = mk("span", "lpm"); lm.setAttribute("aria-hidden", "true"); loopBlocks(lm, s);
+      w.append(cb, sel, lm); c.append(w); tr.append(c);
     });
     return tr;
   }));
