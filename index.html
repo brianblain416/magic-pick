@@ -418,18 +418,24 @@ body.listen #lyrPanel { order: 1; } body.listen #roPanel { order: 2; }
 .lpv b.on { background: var(--ink); color: var(--panel); }
 .lpv span { flex: 1 1 100%; height: 6px; background: var(--sel); overflow: hidden; }
 .lpv span i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
-/* wide enough for the countdown, so the column doesn't move when it starts */
-.hgrid .hloop select { width: 84px; }
-/* the same, small, in each song's Guitar loop cell */
-.lpm { display: inline-flex; flex-wrap: wrap; gap: 2px; width: 46px; flex: none; }
+/* the same, small, in each song's Guitar loop cell: it takes the place of the ×N menu while that song's Loop plays */
+.lpbox { position: relative; display: inline-grid; width: 64px; }
+.lpbox select { width: 100%; box-sizing: border-box; }
+.lpbox.on select { opacity: 0; }
+.lpbox.on:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
+.lpbox:not(.on) .lpm, .lpbox:not(.on) .lpc { display: none; }
+.lpm { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; gap: 2px; pointer-events: none; }
+.lpc { position: absolute; inset: auto 0 0; font-size: 11px; line-height: 12px; text-align: center; white-space: nowrap; pointer-events: none; }
 .lpm b { flex: 1 1 0; height: 9px; box-sizing: border-box; border: 1px solid var(--handle); font-size: 0; }
 .lpm b.on { background: var(--ink); border-color: var(--ink); }
 .lpm span { flex: 1 1 100%; height: 3px; background: var(--sel); overflow: hidden; }
 .lpm span i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
 .hgrid tr.cur .lpm b:not(.on) { background: var(--panel); }
 .hgrid tr.cur .lpm span { background: var(--panel); }
-@media (max-width: 640px) { .hgrid .hloop { display: inline-grid; grid-template-columns: auto auto; } .lpm { grid-column: 1 / -1; width: 100%; }
-  .hgrid .hloop select { width: 54px !important; -webkit-appearance: none; appearance: none; text-align: center; text-align-last: center; font-size: 12px; padding: 3px 0; } }
+@media (max-width: 640px) {
+  .lpbox { width: 48px; }
+  .hgrid .hloop .lpbox select { width: 100%; -webkit-appearance: none; appearance: none; text-align: center; text-align-last: center; font-size: 13px; padding: 4px 0; }
+}
 /* the mode button lights amber (like the LOOP badge) while the Loop is sounding, with a flash as the song rolls into it */
 .seg button[aria-pressed="true"].looping { background: var(--solo); color: #000001; box-shadow: 0 0 10px var(--solo); animation: loopIn .7s ease-out; }
 @keyframes loopIn { 0% { background: #fff; box-shadow: 0 0 22px var(--solo); } 100% { background: var(--solo); box-shadow: 0 0 10px var(--solo); } }
@@ -1894,11 +1900,12 @@ function loopPaint(el, s, t) {
 // a Loop count, going down when there's a set number of passes: "3 of 4" = three to go, this one included
 const passText = (pass, total) => total ? Math.max(1, total - pass + 1) + " of " + total : String(pass);
 let miniOn = null;   // the small display now running in the song list: {el, s}
-// the song list's ×N menu counts the passes down while its Loop plays (4 of 4, 3 of 4 ...); it still works as a menu
+// while a song's Loop plays, its display and the passes left (4 of 4, 3 of 4 ...) take the place of its ×N menu, which
+// lies over them unseen and still opens
 function loopCount(m, t) {
-  const sel = m.parentNode.querySelector("select"), total = t == null || sel.disabled ? 0 : loopMode ? loopPasses : plan.forever ? 0 : plan.passes;
-  const op = sel.options[sel.selectedIndex], now = total && passText(Math.floor(t / SONGS[cur].loopDur) + 1, total);
-  for (const o of sel.options) setIf(o, "textContent", o === op && total ? now : +o.value ? "×" + o.value : "∞");
+  const box = m.parentNode, total = t == null ? 0 : loopMode ? loopPasses : plan.forever ? 0 : plan.passes;
+  if (box.classList.contains("on") !== (t != null)) box.classList.toggle("on", t != null);
+  setIf(box.lastChild, "textContent", t == null ? "" : total ? passText(Math.floor(t / SONGS[cur].loopDur) + 1, total) : "∞");
 }
 function loopShow() {
   const s = SONGS[cur], t = loopPos();
@@ -2003,16 +2010,22 @@ document.querySelectorAll("#what [data-what]").forEach(b => b.onclick = () => {
   if (wasSong || wasLoop) what === "loop" ? playLoop(cur) : start(cur, "song", at);
 });
 $("dlgToggle").onclick = () => { setDialogue(!dialogueOn); if (playing && phase === "song" && plan) start(cur, "song", posNow()); };
-// Spacebar starts and stops playback (and stops a recording), except while typing.
+// Spacebar starts and stops playback (and stops a recording) whatever was clicked last, except while typing. Someone
+// moving about with the Tab key still ticks boxes and opens menus with it.
+let tabbing = false, spaceHeld = false;
+document.addEventListener("pointerdown", () => { tabbing = false; }, true);
 document.addEventListener("keydown", e => {
-  if (e.code !== "Space" || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-  const el = e.target;
-  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
-  if ($("reviewPanel").open) return;
-  e.preventDefault();
+  if (e.key === "Tab") tabbing = true;
+  if (e.code !== "Space" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.repeat) { if (spaceHeld) e.preventDefault(); return; }
+  const el = e.target, field = el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName), pick = field && (el.tagName === "SELECT" || /^(checkbox|radio|range)$/.test(el.type));
+  if (el && el.isContentEditable || field && (!pick || tabbing)) return;
+  if ($("reviewPanel").open || !$(home() ? "hPlay" : "play").offsetParent) return;   // no player in view (welcome, sign-in)
+  e.preventDefault(); e.stopPropagation(); spaceHeld = true;
   if (rec.state === "recording") return stopRecording();
   $("play").click();
-});
+}, true);
+document.addEventListener("keyup", e => { if (e.code === "Space" && spaceHeld) { spaceHeld = false; e.preventDefault(); } }, true);   // or a box or button would take the press
 function showRunningOrder(on) { $("roPanel").hidden = !on; $("roToggle").setAttribute("aria-expanded", String(on)); $("roToggle").setAttribute("aria-pressed", String(on)); }
 $("roToggle").onclick = () => showRunningOrder($("roPanel").hidden);
 $("roClose").onclick = () => showRunningOrder(false);
@@ -2975,7 +2988,8 @@ function hGrid() {
       sel.title = "How many times the loop goes round (∞: until you press Next)";
       sel.onchange = () => { hPut(i, "loopN", +sel.value); hChanged("loopN", i); };
       const lm = mk("span", "lpm"); lm.setAttribute("aria-hidden", "true"); loopBlocks(lm, s);
-      w.append(cb, sel, lm); c.append(w); tr.append(c);
+      const lb = mk("span", "lpbox"), lc = mk("small", "lpc"); lc.setAttribute("aria-hidden", "true"); lb.append(sel, lm, lc);
+      w.append(cb, lb); c.append(w); tr.append(c);
     });
     return tr;
   }));
