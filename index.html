@@ -425,8 +425,8 @@ body.listen #lyrPanel { order: 1; } body.listen #roPanel { order: 2; }
 .lpbox.on:focus-within { outline: 2px solid var(--ink); outline-offset: 2px; }
 .lpbox:not(.on) .lpm, .lpbox:not(.on) .lpc { display: none; }
 .lpm { position: absolute; inset: 0 0 auto; display: flex; flex-wrap: wrap; gap: 2px; pointer-events: none; }
-.lpc { position: absolute; inset: auto 0 0; font-size: 11px; line-height: 12px; text-align: center; white-space: nowrap; pointer-events: none; }
-.lpm b { flex: 1 1 0; height: 9px; box-sizing: border-box; border: 1px solid var(--handle); font-size: 0; }
+.lpc { position: absolute; inset: auto 0 0; font-size: 14px; font-weight: 700; line-height: 14px; text-align: center; white-space: nowrap; pointer-events: none; }
+.lpm b { flex: 1 1 0; height: 6px; box-sizing: border-box; border: 1px solid var(--handle); font-size: 0; }
 .lpm b.on { background: var(--ink); border-color: var(--ink); }
 .lpm span { flex: 1 1 100%; height: 3px; background: var(--sel); overflow: hidden; }
 .lpm span i { display: block; height: 100%; background: var(--ink); transform: scaleX(0); transform-origin: left; }
@@ -474,6 +474,16 @@ body.recmode #roPanel > .note { display: none; }
 body.recmode #songs { max-height: 104px; overflow-y: auto; scrollbar-color: var(--handle) transparent; }
 body.recmode .song { padding: 4px 8px; }
 body.recmode .song .sub, body.recmode .song .tkdrawer { display: none; }
+/* one set of Song/Loop buttons while the recorder is open: its own */
+body.recmode #what { display: none; }
+#songs[inert] .song:not(.cur), .np [inert], .top [inert], #plBar[inert], #recMenu[inert], #gtrRow[inert] { opacity: .4; }
+#loopBig { font-size: 26px; line-height: 1.2; font-weight: 700; text-align: center; padding: 4px 8px; color: var(--muted); border: 1px solid var(--line); }
+#loopBig[hidden] { display: none; }
+#loopBig.on { font-size: 40px; color: var(--ink); }
+#loopBig.last { font-size: 40px; background: var(--rec); color: #fff; border-color: var(--rec); }
+#unsaved { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+#unsaved[hidden] { display: none; }
+.unrow { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; } .unrow span { flex: 1 1 200px; }
 </style>
 <link rel="stylesheet" href="skin.css">
 </head>
@@ -523,7 +533,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
         <button id="hSave" class="primary" disabled title="Save the boxes ticked below as your playlist">Save</button>
       </span>
       <span class="hgrp hend">
-        <button id="hWork" title="Recording, takes, MIDI, lyrics and comments (for subscribers)">Work area</button>
+        <button id="hWork" title="Recording, takes, lyrics and comments (for subscribers)">Work area</button>
         <button id="hLogin">Login</button>
       </span>
       <div class="hprog" aria-hidden="true"><i id="hFill"></i></div>
@@ -634,7 +644,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
     </div>
     <button id="roToggle" class="toggle small" aria-expanded="false" aria-pressed="false" aria-controls="roPanel" title="Show or hide the running order">Running order</button>
     <button id="tkToggle" class="toggle small" aria-expanded="false" aria-pressed="false" aria-controls="takesPanel">Takes</button>
-    <button id="recToggle" class="toggle small" aria-pressed="false" aria-controls="recArea" title="Record a vocal or guitar part, or get the MIDI">Recording</button>
+    <button id="recToggle" class="toggle small" aria-pressed="false" aria-controls="recArea" title="Record a vocal or guitar part">Recording</button>
     <span class="who-bar" id="whoBar"></span>
     <button id="whoSign" class="small" hidden>Sign in</button>
     <button id="rvOpen" class="small" hidden aria-haspopup="dialog" title="Script edits">Edits</button>
@@ -651,7 +661,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
 
   <section class="panel np" aria-label="Now playing">
     <div class="nphead">
-      <div class="nptitle"><span class="eyebrow" id="npNum"></span><h2 id="npTitle"></h2></div>
+      <div class="nptitle"><b id="npTag"></b><span class="eyebrow" id="npNum"></span><h2 id="npTitle"></h2></div>
       <span class="meta" id="npInfo"></span>
       <div class="pos" id="pos"></div>
       <span class="stage" id="stage">Ready</span>
@@ -678,6 +688,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
       <button id="through" class="toggle" aria-pressed="true" title="Play every song in the act">Play All</button>
     </div>
     <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="soloZone" id="soloZone" hidden></span><i id="fill"></i></div>
+    <div id="loopBig" hidden></div>
     <div class="lpv" id="loopView" aria-hidden="true" hidden></div>
     <div class="npfoot"><p class="note" id="status">Press Play. Songs load as you reach them.</p><span class="picks" id="npPicks"><button id="npTakes" class="tkbtn" aria-expanded="false" aria-controls="takesPanel">Takes</button></span></div>
   </section>
@@ -697,18 +708,22 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
       <div class="seg" id="recMenu" role="group" aria-label="What to record">
         <button data-rec="vocal">Vocal</button>
         <button data-rec="solo">Guitar</button>
-        <button data-rec="midi">MIDI</button>
       </div>
       <div class="seg" id="gtrRow" role="group" aria-label="Guitar take" hidden>
         <button data-gm="song" aria-pressed="false">Full song</button>
         <button data-gm="songloop" aria-pressed="false">Song + Loop</button>
         <button data-gm="loop" aria-pressed="true">Loop only</button>
       </div>
-      <select id="recLimit" aria-label="When to stop" hidden>
+      <select id="recLimit" aria-label="How many times the Loop plays" title="How many times the Loop plays for this song, then recording stops by itself" hidden>
+        <option value="1">Loop ×1</option>
+        <option value="2">Loop ×2</option>
+        <option value="3">Loop ×3</option>
+        <option value="4">Loop ×4</option>
+        <option value="6">Loop ×6</option>
+        <option value="8">Loop ×8</option>
+        <option value="12">Loop ×12</option>
+        <option value="16">Loop ×16</option>
         <option value="0">Loop until Stop</option>
-        <option value="4">Stop after 4 loops</option>
-        <option value="8">Stop after 8 loops</option>
-        <option value="16">Stop after 16 loops</option>
       </select>
       <span class="rs-sp"></span>
       <button id="recSetupBtn" class="small" aria-expanded="false" aria-controls="recSetup">Setup</button>
@@ -722,7 +737,8 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
         <button id="recDiscard" disabled>Discard</button>
         <div class="meter rs-meter" aria-hidden="true"><i id="recMeter"></i></div>
       </div>
-      <p class="note" id="recNote"></p>
+      <p class="note" id="recNote" aria-live="polite"></p>
+      <div id="unsaved" hidden></div>
       <div class="rs-setup" id="recSetup" hidden>
         <div class="grid2">
           <label class="f">Who can hear this take
@@ -734,13 +750,6 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
           <label class="f">Input channel
             <select id="recChannel"><option value="0">Input 1</option><option value="1">Input 2</option></select>
           </label>
-          <label class="f">Latency correction (ms)
-            <input id="recLatency" type="number" min="0" max="500" step="1" value="0">
-          </label>
-        </div>
-        <div class="row">
-          <button id="recCalibrate" class="small">Measure latency</button>
-          <span class="note" id="calNote">Uses your speakers and mic: hold still and keep the room quiet.</span>
         </div>
       </div>
     </div>
@@ -1188,7 +1197,7 @@ $("plDel").onclick = async () => {
 };
 // Ticking and names, for song i (volume: setTakeVol)
 function editTake(i, id, fn) {
-  if (rec.state === "recording") { plNote("Change takes after you stop recording."); renderSongs(); return; }
+  if (recBusy()) { plNote("Change takes after you stop recording."); renderSongs(); return; }
   const p = ownPL(), k = songKey(i), list = p.data.songs[k] || (p.data.songs[k] = []);
   let e = list.find(x => x.id === id);
   if (!e) { e = { id, mon: true, name: "" }; list.push(e); }
@@ -1508,6 +1517,8 @@ let loopPasses = 0;   // Loop only: passes for the loop now playing (0 = until S
 let loopNow = null;   // Loop only: {i, my, nodes} for the loop now playing, so its length can change on the fly
 function setWhat(w) { what = w; store.set("mp_what", w); document.querySelectorAll("#what [data-what]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.what === w))); }
 function setDialogue(on) { dialogueOn = on; store.set("mp_dlg2", on ? "1" : "0"); $("dlgToggle").setAttribute("aria-pressed", String(on)); }
+// Play All, except that with the recorder open Play stays on the song you're recording
+const goOn = () => through && (home() || LISTEN || $("recArea").hidden);
 let phase = "song", playing = false, loopMode = false, plan = null, timer = null, run = 0;
 // On the home page each song carries its own settings (the playlist's ticks); in the full player the buttons apply to every song.
 const home = () => document.body.classList.contains("landing");
@@ -1538,7 +1549,7 @@ function makePlan(i) {
     const n = Math.max(0, ...gs.filter(g => g.k !== "song").map(g => takePasses(g.t, g.k, s)));
     const L = loopN(i);   // no take: the song's Loop setting (until Stop only when not Play All)
     // home page: the song's own ×N wins (∞ = until Next); full player: a take's length wins
-    p.loopOn = true; p.forever = H ? !L : !n && !L && !through; p.passes = H ? (L || n || 2) : (n || L || 2);
+    p.loopOn = true; p.forever = H ? !L : !n && !L && !goOn(); p.passes = H ? (L || n || 2) : (n || L || 2);
     p.end = s.dur + p.passes * s.loopDur;
   } else p.end = s.dur;
   return p;
@@ -1554,6 +1565,7 @@ function loopLayer(t, buf, k, when, s, from) {
 function stopEverything() { midiStop(false); run++; clearTimeout(timer); stopAll(); playing = false; loopMode = false; if (headStall) { headStall = false; ctx.resume(); } }
 
 async function start(i, ph, pos) {
+  if (recBusy()) return;
   const w = whatOf(i);
   if (w === "loop" && !home()) return playLoop(i);
   stopEverything(); audio(); const my = run;
@@ -1569,7 +1581,7 @@ async function start(i, ph, pos) {
 function advance(my) {
   if (my !== run) return;
   playing = false; plan = null; dlg = null; ui();
-  if (through && cur + 1 < SONGS.length) {
+  if (goOn() && cur + 1 < SONGS.length) {
     setStatus("Next: " + SONGS[cur + 1].title); phase = "gap";
     timer = setTimeout(() => { if (my === run) start(cur + 1, "before", 0); }, GAP * 1000);
   } else if ((LISTEN || home()) && through && act === "1" && ACTS["2"]) {
@@ -1701,12 +1713,13 @@ function loopEnd() {
   timer = setTimeout(() => {
     if (L.my !== run) return;
     if (home()) { loopMode = false; return start(i, "after", 0); }   // home page: on to the dialogue after, then the next song
-    if (through && i + 1 < SONGS.length) return playLoop(i + 1);
+    if (goOn() && i + 1 < SONGS.length) return playLoop(i + 1);
     stopEverything(); ui(); setStatus("Loop finished.");
   }, Math.max(0, (end - ctx.currentTime) * 1000) + 30);
 }
 // Loop only: the Loop repeats until Stop, with a Loop or Song + Loop guitar take's Loop part over it.
 async function playLoop(i) {
+  if (recBusy()) return;
   i = i == null ? cur : i; stopEverything(); audio(); await ctx.resume(); const my = run;
   if (i !== cur) { cur = i; renderNow(); }
   const s = SONGS[i], gs = liveTakes(i, "solo").map(t => ({ t, k: takeKind(t) })).filter(g => g.k === "loop" || g.k === "songloop");
@@ -1722,11 +1735,21 @@ async function playLoop(i) {
 // ---------------- rendering ----------------
 function setStatus(t) {
   const w = whatOf(cur), L = loopN(cur), p = w === "songloop" ? makePlan(cur) : null;
-  $("status").textContent = t || (w === "loop" ? (L ? "Looping ×" + L + (through ? ", then the next song's Loop." : ".") : "Looping until Stop.")
-    : p ? "Song, then the Loop " + (p.forever ? "until Stop." : "×" + p.passes + (through ? ", then the next song." : "."))
-    : through ? "Playing all songs." : "Playing this song only.");
+  $("status").textContent = t || (w === "loop" ? (L ? "Looping ×" + L + (goOn() ? ", then the next song's Loop." : ".") : "Looping until Stop.")
+    : p ? "Song, then the Loop " + (p.forever ? "until Stop." : "×" + p.passes + (goOn() ? ", then the next song." : "."))
+    : goOn() ? "Playing all songs." : "Playing this song only.");
+}
+// The band over the work area: the song in use, and whether it's being recorded or only played
+function npTag() {
+  const on = rec.state === "recording";
+  document.body.classList.toggle("isrec", on);
+  setIf($("npTag"), "textContent", on ? "● RECORDING" : rec.arming ? "One moment…" : playing || loopMode ? ($("recArea").hidden ? "Playing" : "Playing, not recording") : $("recArea").hidden ? "Song" : "Song to record");
+  const t = $("through"), one = !$("recArea").hidden && !home() && !LISTEN;
+  t.disabled = one; t.setAttribute("aria-pressed", String(one ? false : through));
+  t.title = one ? "While the recorder is open, Play stays on one song. Close Recording to play them all." : "Play every song in the act";
 }
 function ui() {
+  npTag();
   loopShow();
   $("play").textContent = playing || loopMode ? "Pause" : "Play";
   $("prev").disabled = cur === 0; $("next").disabled = cur === SONGS.length - 1;
@@ -1748,6 +1771,7 @@ function toGo(sec, spb, meter) {
 }
 const songBars = s => Math.round(s.dur * s.bpm / 60 / s.meter);
 function renderNow() {
+  if (rec.state === "review" && !AUD && (rec.i !== cur || rec.act !== act)) setAside();   // another song: the take waits under Not saved yet
   showLoopN();
   const s = SONGS[cur];
   $("npNum").textContent = s.n + " / " + SONGS.length;
@@ -1874,6 +1898,7 @@ function setIf(el, prop, v) { if (prop === "width") { if (el.style.width !== v) 
 // loopPos: seconds into the Loop as heard now (below 0 = counting in to it), or null when no Loop is sounding.
 function loopPos() {
   const lag = ctx ? ctx.outputLatency || ctx.baseLatency || 0 : 0;   // what's heard is a little behind the audio clock
+  if (rec.arming) return null;
   if (rec.state === "recording") {
     if (rec.kind !== "solo" || rec.gm === "song") return null;
     const t = ctx.currentTime - lag - rec.loopT, s = SONGS[rec.i];
@@ -1899,13 +1924,25 @@ function loopPaint(el, s, t) {
 }
 // a Loop count, going down when there's a set number of passes: "3 of 4" = three to go, this one included
 const passText = (pass, total) => total ? Math.max(1, total - pass + 1) + " of " + total : String(pass);
+const leftText = (pass, total) => total - pass < 1 ? "LAST" : (total - pass + 1) + " left";
 let miniOn = null;   // the small display now running in the song list: {el, s}
 // while a song's Loop plays, its display and the passes left (4 of 4, 3 of 4 ...) take the place of its ×N menu, which
 // lies over them unseen and still opens
 function loopCount(m, t) {
   const box = m.parentNode, total = t == null ? 0 : loopMode ? loopPasses : plan.forever ? 0 : plan.passes;
   if (box.classList.contains("on") !== (t != null)) box.classList.toggle("on", t != null);
-  setIf(box.lastChild, "textContent", t == null ? "" : total ? passText(Math.floor(t / SONGS[cur].loopDur) + 1, total) : "∞");
+  setIf(box.lastChild, "textContent", t == null ? "" : total ? leftText(Math.floor(t / SONGS[cur].loopDur) + 1, total) : "∞");
+}
+// The same in big words over the work area's display: how many Loops are left, plainly
+function bigCount(t) {
+  const rc = rec.state === "recording", total = rc ? rec.limit : loopMode ? loopPasses : plan && plan.loopOn ? (plan.forever ? 0 : plan.passes) : loopN(cur);
+  const times = n => n + (n === 1 ? " loop" : " loops");
+  if (t == null) return rc || whatOf(cur) === "songloop" ? "Song, then " + (total ? times(total) : "loop until Stop") : total ? times(total) : "Loop until Stop";
+  if (t < 0) return "Count-in";
+  const pass = Math.floor(t / SONGS[cur].loopDur) + 1;
+  if (!total) return "Loop " + pass;
+  const left = total - pass + 1;
+  return left <= 1 ? "LAST LOOP" : left + " LOOPS LEFT";
 }
 function loopShow() {
   const s = SONGS[cur], t = loopPos();
@@ -1919,6 +1956,8 @@ function loopShow() {
   const el = $("loopView"), due = rec.state === "recording" ? rec.kind === "solo" && rec.gm !== "song" : ["songloop", "loop"].includes(whatOf(cur));
   setIf(el, "hidden", t == null && !due);
   if (!el.hidden) loopPaint(el, s, t);
+  const big = $("loopBig"); setIf(big, "hidden", el.hidden);
+  if (!big.hidden) { const tx = bigCount(t); setIf(big, "textContent", tx); setIf(big, "className", tx === "LAST LOOP" ? "last" : t != null && t >= 0 ? "on" : ""); }
 }
 let tickIdle = 0;
 function tick() {
@@ -1992,9 +2031,9 @@ function renderSongs() {
 function roToCurrent() { const box = $("songs"), el = box.children[cur]; if (el) box.scrollTop = el.offsetTop - box.offsetTop - 4; }
 
 // ---------------- controls ----------------
-$("play").onclick = () => { if (rec.state !== "idle") return; if (loopMode) { stopEverything(); ui(); return; } if (playing) return pause(); resume(); };
-$("prev").onclick = () => { if (cur > 0) { const was = playing || loopMode; stopEverything(); was ? start(cur - 1, "before", 0) : select(cur - 1); } };
-$("next").onclick = () => { if (cur < SONGS.length - 1) { const was = playing || loopMode; stopEverything(); was ? start(cur + 1, "before", 0) : select(cur + 1); } };
+$("play").onclick = () => { if (recBusy()) return; stopListen(); if (loopMode) { stopEverything(); ui(); return; } if (playing) return pause(); resume(); };
+$("prev").onclick = () => { if (cur > 0 && !recBusy()) { const was = playing || loopMode; stopEverything(); was ? start(cur - 1, "before", 0) : select(cur - 1); } };
+$("next").onclick = () => { if (cur < SONGS.length - 1 && !recBusy()) { const was = playing || loopMode; stopEverything(); was ? start(cur + 1, "before", 0) : select(cur + 1); } };
 $("skip").onclick = () => { if (dlg) { const w = dlg.which, i = dlg.i; stopEverything(); dlg = null; w === "before" ? start(i, "song", 0) : advance(run); } };
 $("through").onclick = () => { through = !through; $("through").setAttribute("aria-pressed", String(through)); setStatus(); if (playing && phase === "song" && plan && what === "songloop") start(cur, "song", posNow()); };
 setWhat(what); setDialogue(dialogueOn); showLoopN();
@@ -2023,6 +2062,7 @@ document.addEventListener("keydown", e => {
   if ($("reviewPanel").open || !$(home() ? "hPlay" : "play").offsetParent) return;   // no player in view (welcome, sign-in)
   e.preventDefault(); e.stopPropagation(); spaceHeld = true;
   if (rec.state === "recording") return stopRecording();
+  if (rec.arming) return;
   $("play").click();
 }, true);
 document.addEventListener("keyup", e => { if (e.code === "Space" && spaceHeld) { spaceHeld = false; e.preventDefault(); } }, true);   // or a box or button would take the press
@@ -2036,17 +2076,17 @@ document.querySelectorAll(".seg button[data-mix]").forEach(b => b.onclick = () =
 // Hovering an Act button shows which Ableton set its audio was built from (sitebuild.py writes ACTS[n].set).
 document.querySelectorAll(".tabs button").forEach(b => { const v = (ACTS[b.dataset.act] || {}).set; if (v) b.title = "Built from Ableton set " + v; });
 document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
-  if (b.dataset.act === act || rec.state !== "idle") return;
+  if (b.dataset.act === act || recBusy()) return;
   stopEverything(); act = b.dataset.act; store.set("mp_act", act); renderAct(); setStatus("Press Play.");
 });
 function seekFrac(f) {
-  if (phase !== "song") return;
+  if (phase !== "song" || recBusy()) return;
   const p = makePlan(cur), pos = Math.max(0, Math.min(p.end - 0.05, f * p.end));
   if (playing) start(cur, "song", pos); else plan = Object.assign(p, { start: 0, paused: pos });
 }
 $("bar").addEventListener("click", e => { const r = $("bar").getBoundingClientRect(); seekFrac((e.clientX - r.left) / r.width); });
 $("bar").addEventListener("keydown", e => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; e.preventDefault(); const p = makePlan(cur); seekFrac((posNow() + (e.key === "ArrowRight" ? 5 : -5)) / p.end); });
-function select(i) { stopEverything(); cur = i; plan = null; dlg = null; phase = "song"; renderNow(); ui(); setStatus("Press Play."); }
+function select(i) { if (recBusy()) return; stopEverything(); cur = i; plan = null; dlg = null; phase = "song"; renderNow(); ui(); setStatus("Press Play."); }
 
 // ---------------- recorder ----------------
 // Captures the input inside the same audio clock as playback, so takes line up with the band.
@@ -2158,71 +2198,77 @@ function recLabels() {
     ? "Syn2 for " + s.title + ": the Band mix plays from the count-in. Use headphones."
     : rec.kind === "vocal"
     ? "The Band mix plays from the count-in. Use headphones."
-    : (rec.gm === "song" ? "The song plays from the count-in and recording stops at its end; your take is the whole song."
-      : (rec.gm === "songloop" ? "The song, then the Loop straight on until Stop." : "Two bars of click, then the Loop until Stop.")
-        + " Your take keeps the last four complete passes.") + " Guitar into the instrument input, with direct monitoring.";
+    : (rec.gm === "song" ? "The song plays from the count-in and recording stops at its end."
+      : (rec.gm === "songloop" ? "The song, then the Loop straight on" : "Two bars of click, then the Loop")
+        + (loopN(cur) ? " ×" + loopN(cur) + ", and recording stops by itself." : " until Stop. Your take keeps the last four loops.")) + " Guitar into the instrument input, with direct monitoring.";
   if (rec.kind !== "synth") $("recNote").textContent += alongText(cur);
   if (AUD) $("recNote").textContent = rec.kind === "vocal"
     ? "The song plays from the count-in with the guide vocal. Sing along in your headphones. Recording stops at the end of the song."
-    : "The song plays, then the band keeps vamping on the Loop until you press Stop. Play at least four times round the Loop: your take keeps the song and the last four passes.";
+    : "The song plays, then the band keeps vamping on the Loop until you press Stop. Your take keeps the song and the last four passes.";
   gtrUI();
 }
 // guitar: Full song (stops at the song's end), Song + Loop, or Loop only
 rec.gm = { full: "songloop", song: "song", songloop: "songloop" }[store.get("mp_gm")] || "loop";
-rec.limit = [0, 4, 8, 16].includes(+store.get("mp_limit")) ? +store.get("mp_limit") : 0;   // Loop passes before an automatic Stop; 0 = until Stop
-$("recLimit").onchange = () => { rec.limit = +$("recLimit").value; store.set("mp_limit", String(rec.limit)); };
+// The Loop count is the song's own ×N setting, the same for Play and Record; recording stops by itself after it (0 = until Stop).
+rec.limit = 0;
+$("recLimit").onchange = () => { store.set(loopKey(cur), $("recLimit").value); renderNow(); loopShow(); setStatus(); if (loopMode) loopEnd(); else if (playing && phase === "song" && plan && what === "songloop") start(cur, "song", posNow()); };
 function gtrUI() {
   $("gtrRow").hidden = rec.kind !== "solo" || $("recPanel").hidden; $("recLimit").hidden = $("gtrRow").hidden || rec.gm === "song";
-  $("recLimit").value = String(rec.limit); $("recLimit").disabled = rec.state === "recording";
-  document.querySelectorAll("#gtrRow [data-gm]").forEach(b => { b.setAttribute("aria-pressed", String(b.dataset.gm === rec.gm)); b.disabled = rec.state === "recording"; });
+  $("recLimit").value = String(loopN(cur));
+  document.querySelectorAll("#gtrRow [data-gm]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.gm === rec.gm)));
+}
+// with the recorder open, Play plays what Record will record (the player's own Song/Loop buttons are hidden then)
+function matchPlay() {
+  if (AUD || $("recPanel").hidden || rec.kind === "synth") return;
+  const w = rec.kind === "solo" ? rec.gm : "song";
+  if (w !== what) { stopEverything(); plan = null; setWhat(w); renderNow(); ui(); setStatus("Press Play to rehearse it, or Record."); }
 }
 document.querySelectorAll("#gtrRow [data-gm]").forEach(b => b.onclick = () => {
-  if (rec.state === "recording" || rec.gm === b.dataset.gm) return;
-  if (rec.state === "review") $("recDiscard").click();
-  rec.gm = b.dataset.gm; store.set("mp_gm", rec.gm); recLabels();
+  if (recBusy() || rec.gm === b.dataset.gm) return;
+  setAside(); rec.gm = b.dataset.gm; store.set("mp_gm", rec.gm); recLabels(); matchPlay();
 });
 // A long Loop run keeps only what the take can use: everything before the Loop (the song, for a
-// full-song take) and the passes from SOLO_PASSES before the current one, so memory stays flat.
+// full-song take) and the passes from rec.keep before the current one, so memory stays flat.
 function pruneLoopChunks(L) {
   const sr = ctx.sampleRate, lt = ctx.currentTime - rec.loopT, done = Math.floor(lt / L);
-  if (done < SOLO_PASSES + 1) return;
-  const loopF = rec.loopT * sr, keepF = (rec.loopT + (done - SOLO_PASSES) * L - 1) * sr;
+  if (done < rec.keep + 1) return;
+  const loopF = rec.loopT * sr, keepF = (rec.loopT + (done - rec.keep) * L - 1) * sr;
   rec.chunks = rec.chunks.filter(c => { const end = c.f + c.d.reduce((n, fr) => n + fr[0].length, 0); return c.f < loopF || end > keepF; });
 }
-// Keep the last four complete Loop passes before Stop
-// (for a full-song take, the song and count-in, then those passes).
-const SOLO_PASSES = 4;
+// Keep the Loop passes played: all of a set number, or the last four when it runs until Stop (for a full-song take,
+// the song and count-in, then those passes). Stopping up to a beat early still counts as a whole pass, and a first
+// pass cut short is filled out with silence, so nothing played is thrown away for being too short.
+const SOLO_PASSES = 4, TAKE_MAX = 600;   // seconds: the takes library refuses files over 30 MB (about 650 s)
 // get(a, b): the recorded input from a to b seconds after the take's start; total: the take's length in seconds
-async function keepLastPasses(get, total, sr, lat, loopAt, L) {
-  const passes = Math.floor((total - lat - loopAt) / L);
-  if (passes < SOLO_PASSES) return null;
-  const head = get(0, loopAt + lat), from = loopAt + (passes - SOLO_PASSES) * L + lat;
-  const tail = get(from, Math.min(total, loopAt + passes * L + lat + 0.5));
-  if (passes > SOLO_PASSES) {   // 10 ms crossfade where the kept passes are spliced on
+async function keepLastPasses(get, total, sr, lat, loopAt, L, beat, most) {
+  const passes = Math.max(1, Math.floor((total - lat - loopAt + beat) / L)), keep = Math.min(passes, most);
+  const head = get(0, loopAt + lat), from = loopAt + (passes - keep) * L + lat;
+  const tail = get(from, loopAt + passes * L + lat + 0.5);
+  if (passes > keep) {   // 10 ms crossfade where the kept passes are spliced on
     const f = Math.round(0.01 * sr), was = get(loopAt + lat, loopAt + lat + 0.01);
     for (let j = 0; j < f && j < tail.length; j++) tail[j] = tail[j] * (j / f) + (was[j] || 0) * (1 - j / f);
   }
   const out = new Float32Array(head.length + tail.length); out.set(head); out.set(tail, head.length);
   const blob = await toWav24k(out, sr);
-  return { blob, buf: await ctx.decodeAudioData(await blob.arrayBuffer()), dur: loopAt + SOLO_PASSES * L, offset: lat, passes };
+  return { blob, buf: await ctx.decodeAudioData(await blob.arrayBuffer()), dur: loopAt + keep * L, offset: lat, passes, keep };
 }
 function openRecorder(kind) {
-  if (rec.state === "recording") return;
+  if (recBusy()) return;
   stopEverything(); ui();
-  if (rec.state === "review" && rec.kind !== kind) $("recDiscard").click();
+  if (rec.kind !== kind) setAside();
   rec.kind = kind; if (kind !== "synth") store.set("mp_reckind", kind);
   // opening Recording on a song that has takes brings up their volumes too
   if ($("recArea").hidden && kind !== "synth" && takesFor(cur, "vocal").length + takesFor(cur, "solo").length) showTakes(true);
   $("recArea").hidden = false; $("recPanel").hidden = false; $("recToggle").setAttribute("aria-pressed", "true");
-  recLabels(); fillPlayers();
+  recLabels(); fillPlayers(); matchPlay(); showUnsaved();
   if (kind !== "synth") setMidiShown(false);
   markRec(kind === "synth" ? "midi" : kind);
-  $("recLatency").value = store.get("mp_lat") || "0";
   $("recPrivacy").value = store.get("mp_priv") || "public";
   listDevices(); $("recArea").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 function closeRecorder() {
-  if (rec.state === "recording") return false;
+  if (recBusy()) return false;
+  setAside();
   if (!$("recPanel").hidden) { $("recPanel").hidden = true; fillPlayers(); }
   if (rec.stream) { rec.stream.getTracks().forEach(t => t.stop()); rec.stream = null; }
   markRec($("midiPanel").hidden ? null : "midi"); gtrUI();
@@ -2248,25 +2294,90 @@ document.querySelectorAll("#recMenu button").forEach(b => b.onclick = () => {
   if (b.dataset.rec === "midi") { if (!closeRecorder()) return; setMidiShown(true, true); }
   else openRecorder(b.dataset.rec);
 });
-$("recLatency").onchange = () => store.set("mp_lat", $("recLatency").value);
 $("recPrivacy").onchange = () => store.set("mp_priv", $("recPrivacy").value);
 $("recChannel").onchange = () => store.set("mp_ch_" + rec.kind, $("recChannel").value);
 $("recDevice").onchange = () => store.set("mp_dev", $("recDevice").value);
 
 
 
+// Recording, or about to: nothing else may play, seek or change song (the controls are switched off too)
+const recBusy = () => rec.state === "recording" || !!rec.arming;
+function recLock() {
+  document.querySelectorAll(".np .ctl, #bar, #songs, .top .tabs, #plBar, #recMenu, #gtrRow, #auBar").forEach(el => { el.inert = recBusy(); });
+  $("recLimit").disabled = $("recAreaClose").disabled = $("recToggle").disabled = recBusy();
+  recBtns(); npTag();
+}
+function recBtns() {
+  const has = rec.state === "review" && !!rec.take && !recBusy();
+  $("recListen").disabled = $("recDiscard").disabled = !has; $("recSave").disabled = !has || rec.take.saving;
+}
+window.addEventListener("beforeunload", e => { if (recBusy() || UNSAVED.some(u => u.saving) || (AUD && rec.take)) e.preventDefault(); });
+
+// ---- unsaved takes ----
+// Every take is kept in this browser (IndexedDB) the moment recording stops, until it's saved to the library or deleted,
+// so a new recording, another song or closing the page doesn't lose it. Nothing here is shared with anyone.
+let UNSAVED = [];   // the takes as recorded: {uid, act, i, n, kind, gmAt, full, blob, dur, offset, created, note}
+const idb = fn => new Promise((res, rej) => {
+  const o = indexedDB.open("magicpick", 1); o.onupgradeneeded = () => o.result.createObjectStore("unsaved", { keyPath: "uid" }); o.onerror = () => rej(o.error);
+  o.onsuccess = () => { const x = o.result.transaction("unsaved", "readwrite"), q = fn(x.objectStore("unsaved")); x.oncomplete = () => { o.result.close(); res(q.result); }; x.onerror = x.onabort = () => { o.result.close(); rej(x.error); }; };
+});
+idb(s => s.getAll()).then(a => { UNSAVED = a.filter(u => ACTS[u.act] && (ACTS[u.act].songs[u.i] || {}).n === u.n).concat(UNSAVED); showUnsaved(); }).catch(() => {});
+async function keepTake(t) {
+  UNSAVED.push(t);
+  try { const { uid, act, i, n, kind, gmAt, full, blob, dur, offset, created } = t; await idb(s => s.put({ uid, act, i, n, kind, gmAt, full, blob, dur, offset, created })); }
+  catch (e) { t.note = "This browser can't keep it after the page closes: save it now."; }
+  showUnsaved();
+}
+function dropTake(t) { UNSAVED = UNSAVED.filter(u => u !== t); idb(s => s.delete(t.uid)).catch(() => {}); showUnsaved(); }
+// put the take under review back in the list and clear the recorder
+function setAside() { if (rec.state !== "review") return; stopListen(); rec.take = null; rec.state = "idle"; recLock(); showUnsaved(); }
+function unsavedName(t) { return t.n + " " + ACTS[t.act].songs[t.i].title; }
+function showUnsaved() {
+  const box = $("unsaved"), list = AUD ? [] : UNSAVED.filter(u => u !== rec.take);
+  box.hidden = !list.length; if (box.hidden) return box.replaceChildren();
+  box.replaceChildren(mk("b", "", "Not saved yet (kept only in this browser)"), ...list.map(t => {
+    const row = mk("div", "unrow"), d = new Date(t.created);
+    row.append(mk("span", "", "Act " + t.act + " · " + unsavedName(t) + " · " + (t.kind === "solo" ? "guitar" : t.kind) + " · " + fmtT(t.dur) + " · " + d.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + (t.saving ? " · Saving…" : t.note ? " · " + t.note : "")));
+    const open = mk("button", "small", "Open"), del = mk("button", "small", "Delete");
+    open.disabled = del.disabled = !!t.saving || recBusy();
+    open.onclick = () => openUnsaved(t);
+    del.onclick = () => { if (confirm("Delete this unsaved take of " + unsavedName(t) + "? It can't be brought back.")) dropTake(t); };
+    row.append(open, del); return row;
+  }));
+}
+async function openUnsaved(t) {
+  if (recBusy()) return;
+  setAside(); audio();
+  try { t.buf = t.buf || await ctx.decodeAudioData(await t.blob.arrayBuffer()); } catch (e) { t.note = "Couldn't open it."; return showUnsaved(); }
+  if (recBusy()) return;
+  if (act !== t.act) { act = t.act; store.set("mp_act", act); renderAct(); }
+  if (t.gmAt) rec.gm = t.gmAt;
+  if (rec.kind !== t.kind) openRecorder(t.kind);
+  select(t.i);
+  Object.assign(rec, { act: t.act, i: t.i, kind: t.kind, gmAt: t.gmAt, full: t.full, take: t, state: "review" });
+  recLabels(); matchPlay(); recLock(); showUnsaved();
+  $("recNote").textContent = "Your unsaved take of " + unsavedName(t) + ". Listen back, then save it or discard it.";
+}
 $("recGo").onclick = async () => {
   if (rec.state === "recording") return stopRecording();
-  try { await openInput(); } catch (e) { $("recNote").textContent = "The browser couldn't open your microphone. Allow microphone access for this page and try again."; return; }
-  const i = cur, s = SONGS[i], my = ++run; stopAll();
+  if (rec.arming) return;
+  const failed = m => { rec.arming = false; recLock(); showUnsaved(); $("recNote").textContent = m; };
+  setAside(); stopEverything(); plan = null; dlg = null; phase = "song"; rec.arming = true; ui(); recLock(); showUnsaved();
+  try { await openInput(); } catch (e) { return failed("The browser couldn't open your microphone, so nothing is recording. Allow microphone access for this page and try again."); }
+  try { await recordNow(); } catch (e) { stopAll(); if (rec.cap) rec.cap.stop(); failed("Recording didn't start (" + e.message + "). Try again."); }
+};
+async function recordNow() {
+  const i = cur, s = SONGS[i];
   rec.i = i; rec.act = act; rec.chunks = []; rec.take = null;
   let bed, along;
   const gm = rec.kind === "solo" ? rec.gm : null, full = gm === "song" || gm === "songloop"; let song = null; rec.full = full; rec.gmAt = gm;
+  rec.limit = gm && gm !== "song" && !AUD ? loopN(i) : 0;
+  rec.keep = Math.max(1, Math.min(rec.limit || SOLO_PASSES, Math.floor((TAKE_MAX - (full ? s.dur : 0)) / s.loopDur)));
   try {
     bed = rec.kind !== "solo" ? await load(songFile(i, AUD ? "bandvox" : "band"), s.dur) : await load(loopFile(i), s.loopDur);
     if (full) song = await load(songFile(i, liveTakes(i, "vocal").length ? "band" : mix), s.dur);
     along = await alongBufs(i);
-  } catch (e) { $("recNote").textContent = "Couldn't load the backing track. Check your connection."; return; }
+  } catch (e) { throw new Error("couldn't load the backing track, check your connection"); }
   const spb = 60 / s.bpm, bar = spb * s.meter, t0 = ctx.currentTime + 0.4;
   rec.cap = capture(c => { rec.chunks.push(c); meterFrom(rec.chunks); if (rec.kind === "solo" && rec.chunks.length % 32 === 0) pruneLoopChunks(s.loopDur); });
   if (rec.kind !== "solo") { rec.t0 = t0; src(bed, t0, 0); rec.autoStop = setTimeout(stopRecording, (s.dur + 0.6) * 1000); }
@@ -2278,16 +2389,15 @@ $("recGo").onclick = async () => {
   else { for (let k = 0; k < 2 * s.meter; k++) src(makeClick(k % s.meter === 0), t0 + k * spb, 0); rec.t0 = t0 + 2 * bar; rec.loopT = rec.t0; src(bed, rec.t0, 0, true); }
   playAlong(i, along, rec.kind !== "solo" || gm === "song" || full ? rec.t0 : null, rec.kind === "solo" && gm !== "song" ? rec.loopT : null);
   if (rec.kind === "solo" && gm !== "song" && rec.limit) rec.autoStop = setTimeout(stopRecording, (rec.loopT + rec.limit * s.loopDur + 0.6 - ctx.currentTime) * 1000);
-  gtrUI();
-  rec.state = "recording"; $("recGo").textContent = "Stop"; $("recGo").classList.add("on");
-  ["recListen", "recSave", "recDiscard", "recCalibrate"].forEach(id => $(id).disabled = true);
+  rec.arming = false; rec.state = "recording"; recLabels(); recLock(); setStatus("Recording this song only. Stop, or the space bar, ends it."); $("recGo").textContent = "Stop"; $("recGo").classList.add("on");
   $("stage").textContent = "Recording"; $("stage").className = "stage rec";
+  $("recArea").scrollIntoView({ block: "nearest" });   // the Stop button, not hidden behind the work area
   rec.ticker = setInterval(() => {
     const t = Math.max(0, ctx.currentTime - rec.t0), lt = ctx.currentTime - rec.loopT;
-    const what = rec.kind !== "solo" || gm === "song" ? " / " + fmtT(s.dur) : lt >= 0 ? " · Loop pass " + passText(Math.floor(lt / s.loopDur) + 1, rec.limit) : full && t < s.dur ? " · song" : " · count-in";
+    const what = rec.kind !== "solo" || gm === "song" ? " / " + fmtT(s.dur) : lt >= 0 ? " · Loop" : full && t < s.dur ? " · song" : " · count-in";
     $("pos").innerHTML = "<b>Recording</b> · " + fmtT(t) + what;
   }, 200);
-};
+}
 // Overdubbing: the playlist's takes with their volume above 0 play along while you record and when you listen back.
 async function alongBufs(i) {
   if (AUD) return [];   // auditions are over the song only
@@ -2313,33 +2423,48 @@ function stopRecording() {
   if (rec.state !== "recording") return;
   clearTimeout(rec.autoStop); clearInterval(rec.ticker);
   const endT = ctx.currentTime; stopAll(); rec.cap.stop();
+  // the take is being put together: not recording any more, but nothing may start until it's safe
+  rec.state = "idle"; rec.arming = true; $("recNote").textContent = "Keeping your take…"; recLock();
   setTimeout(async () => {
-    const sr = ctx.sampleRate, lat = (+$("recLatency").value || 0) / 1000;
-    const dur = endT - rec.t0;
-    if (dur < 1) { rec.state = "idle"; resetRecUI(); $("recNote").textContent = "That take was too short. Try again."; return; }
-    if (rec.kind === "solo" && rec.gmAt !== "song") {
-      const s = SONGS[rec.i], loopAt = rec.full ? s.dur : 0;
-      const tk = await keepLastPasses((a, b) => assemble(rec.chunks, (rec.t0 + a) * sr, (rec.t0 + b) * sr), dur, sr, lat, loopAt, s.loopDur);
-      if (!tk) { rec.state = "idle"; resetRecUI(); gtrUI(); $("recNote").textContent = "Play at least four complete passes of the Loop before pressing Stop."; return; }
-      rec.take = tk; rec.state = "review";
-      $("recNote").textContent = "You played " + tk.passes + " complete passes of the Loop; your take keeps " + (AUD ? "the song and " : "") + "the last four. Listen back, then " + (AUD ? "send it" : "save it") + " or discard it.";
-    } else {
-      const blob = await toWav24k(assemble(rec.chunks, rec.t0 * sr, endT * sr), sr);
-      const buf = await ctx.decodeAudioData(await blob.arrayBuffer());
-      rec.take = { blob, buf, dur: Math.max(0, dur - lat), offset: lat };
-      rec.state = "review";
-      $("recNote").textContent = "Recorded " + fmtT(dur) + ". Listen back, then " + (AUD ? "send it" : "save it") + " or discard it.";
+    try {
+      const sr = ctx.sampleRate, lat = 0;   // no latency correction (its controls came off the page 30 Dec 2026)
+      const dur = endT - rec.t0, s = ACTS[rec.act].songs[rec.i];
+      if (dur < 1) { rec.arming = false; resetRecUI(); $("recNote").textContent = "That take was too short. Try again."; return; }
+      let tk, said;
+      // stopped before the Loop (or just as it began): the take is the song as far as it was played
+      if (rec.kind === "solo" && rec.gmAt === "songloop" && dur < s.dur + 1) rec.gmAt = "song";
+      if (rec.kind === "solo" && rec.gmAt !== "song") {
+        const loopAt = rec.full ? s.dur : 0;
+        tk = await keepLastPasses((a, b) => assemble(rec.chunks, (rec.t0 + a) * sr, (rec.t0 + b) * sr), dur, sr, lat, loopAt, s.loopDur, 60 / s.bpm, rec.keep);
+        said = "Recorded " + unsavedName({ act: rec.act, i: rec.i, n: s.n }) + ": " + (rec.full ? "the song and " : "") + (tk.keep < tk.passes ? "the last " + tk.keep + " of " + tk.passes + " loops" : tk.keep + (tk.keep > 1 ? " loops" : " loop")) + ".";
+      } else {
+        const blob = await toWav24k(assemble(rec.chunks, rec.t0 * sr, endT * sr), sr);
+        tk = { blob, buf: await ctx.decodeAudioData(await blob.arrayBuffer()), dur: Math.max(0, dur - lat), offset: lat };
+        said = "Recorded " + unsavedName({ act: rec.act, i: rec.i, n: s.n }) + ", " + fmtT(dur) + ".";
+      }
+      Object.assign(tk, { uid: Date.now() + "-" + Math.random().toString(36).slice(2, 8), act: rec.act, i: rec.i, n: s.n, kind: rec.kind, gmAt: rec.gmAt, full: rec.full, created: new Date().toISOString() });
+      rec.take = tk; rec.chunks = [];
+      if (!AUD) await keepTake(tk);
+      rec.state = "review"; rec.arming = false;
+      resetRecUI();
+      $("recNote").textContent = said + (AUD ? " Listen back, then send it or discard it." : tk.note ? " " + tk.note : " It's kept in this browser; press Save take to put it in the library.");
+    } catch (e) {
+      rec.arming = false; resetRecUI(); $("recNote").textContent = "Couldn't finish that take (" + e.message + ").";
     }
-    resetRecUI(); gtrUI();
-    ["recListen", "recSave", "recDiscard"].forEach(id => $(id).disabled = false);
-    $("recMeter").style.width = "0%";
   }, 300);
 }
-function resetRecUI() { $("recGo").textContent = "Record"; $("recGo").classList.remove("on"); $("recCalibrate").disabled = false; $("stage").textContent = "Ready"; $("stage").className = "stage"; }
-$("recDiscard").onclick = () => { stopAll(); rec.take = null; rec.state = "idle"; gtrUI(); ["recListen", "recSave", "recDiscard"].forEach(id => $(id).disabled = true); $("recNote").textContent = "Take discarded."; };
+// a finished recording: buttons, song list and any playlist ticks that waited for it
+const afterRec = [];
+function resetRecUI() { $("recGo").textContent = "Record"; $("recGo").classList.remove("on"); $("stage").textContent = "Ready"; $("stage").className = "stage"; $("recMeter").style.width = "0%"; gtrUI(); recLock(); showUnsaved(); if (rec.i === cur) $("pos").innerHTML = "<b>Bar 1.1</b> · " + songBars(SONGS[cur]) + " bars"; loopShow(); setStatus("Press Play to rehearse it, or Record."); while (afterRec.length) afterRec.shift()(); }
+$("recDiscard").onclick = () => {
+  const tk = rec.take; if (!tk || recBusy()) return;
+  stopListen(); rec.take = null; rec.state = "idle"; dropTake(tk); gtrUI(); recLock(); $("recNote").textContent = "Take discarded.";
+};
+function stopListen() { if ($("recListen").textContent !== "Stop") return; stopAll(); $("recListen").textContent = "Listen back"; }
 $("recListen").onclick = async () => {
-  if (!rec.take) return; stopAll(); const s = SONGS[rec.i];
-  if ($("recListen").textContent === "Stop") { $("recListen").textContent = "Listen back"; return; }
+  if (!rec.take || recBusy()) return; const s = ACTS[rec.act].songs[rec.i];
+  if ($("recListen").textContent === "Stop") return stopListen();
+  stopEverything(); ui(); if (cur !== rec.i || act !== rec.act) { const tk = rec.take; await openUnsaved(tk); if (rec.take !== tk) return; }
   const t0 = ctx.currentTime + 0.1;
   const along = await alongBufs(rec.i), gmix = along.some(x => x.t.kind === "vocal") ? "band" : mix;
   if (rec.kind !== "solo" || rec.gmAt === "song") { src(await load(songFile(rec.i, rec.kind === "solo" ? gmix : "band"), s.dur), t0, 0); playAlong(rec.i, along, t0, null); }
@@ -2368,43 +2493,30 @@ $("recSave").onclick = async () => {
   }
   if (!me.email) await refreshTakes();
   if (!me.email) { showAcct(); $("recNote").textContent = "Sign in below to save. Your take is kept here until you save it."; return; }
-  $("recSave").disabled = true; $("recNote").textContent = "Saving to the takes library…";
+  // the save works on its own copy, so another recording can be made while it uploads
+  const tk = rec.take, priv = $("recPrivacy").value === "private", here = () => rec.take === tk;
+  tk.saving = true; tk.note = ""; recBtns(); $("recNote").textContent = "Saving to the takes library… You can record the next one meanwhile.";
   try {
-    const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.onerror = rej; fr.readAsDataURL(rec.take.blob); });
-    const j = await api("upload", { act: +rec.act, song: s.n, kind: rec.kind, mode: rec.kind === "solo" ? (rec.full ? "full" : "loop") : "", private: $("recPrivacy").value === "private", dur: rec.take.dur, offset: rec.take.offset, mime: "audio/wav", data: b64 });
-    takeBufs.set(j.id, Promise.resolve(rec.take.buf));
-    rec.take = null; rec.state = "idle"; ["recListen", "recSave", "recDiscard"].forEach(id => $(id).disabled = true);
+    const b64 = await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(",")[1]); fr.onerror = rej; fr.readAsDataURL(tk.blob); });
+    const j = await api("upload", { act: +tk.act, song: tk.n, kind: tk.kind, mode: tk.kind === "solo" ? (tk.full ? "full" : "loop") : "", private: priv, dur: tk.dur, offset: tk.offset, mime: "audio/wav", data: b64 });
+    if (tk.buf) takeBufs.set(j.id, Promise.resolve(tk.buf));
+    tk.saving = false; const shown = here(); if (shown) { rec.take = null; rec.state = "idle"; stopListen(); recBtns(); }
+    dropTake(tk);
+    if (shown) $("recNote").textContent = "Saved.";
     await refreshTakes();
-    let where = "";
-    if (rec.kind === "synth") picks.synth[key(rec.act, s.n)] = j.id;
-    else if (rec.act === act) { const solo = rec.kind === "solo"; editTake(rec.i, j.id, x => { if (solo) x.mon = false; }); where = " and ticked in your playlist “" + curPL().name + "”"; if (rec.i === cur) showTakes(true); }
-    renderSongs(); renderSynthTakes();
-    $("recNote").textContent = "Saved" + where + (!where ? "" : rec.kind === "solo" ? ", with its volume at 0 so it doesn't play under your next solo (turn it up in Takes, just below)" : ", so the next take you record plays along with it") + "." + ($("recPrivacy").value === "private" ? " Only you and Brian can hear it." : "");
+    const tick = () => {
+      let where = "";
+      if (tk.kind === "synth") picks.synth[key(tk.act, tk.n)] = j.id;
+      else if (tk.act === act) { const solo = tk.kind === "solo"; editTake(tk.i, j.id, x => { if (solo) x.mon = false; }); where = " and ticked in your playlist “" + curPL().name + "”"; if (tk.i === cur) showTakes(true); }
+      renderSongs(); renderSynthTakes();
+      if (rec.state === "idle") $("recNote").textContent = "Saved " + unsavedName(tk) + where + (!where ? "" : tk.kind === "solo" ? ", with its volume at 0 so it doesn't play under your next solo (turn it up in Takes, just below)" : ", so the next take you record plays along with it") + "." + (priv ? " Only you and Brian can hear it." : "");
+    };
+    recBusy() ? afterRec.push(tick) : tick();
   } catch (e) {
-    $("recSave").disabled = false;
-    $("recNote").textContent = "Couldn't save the take (" + e.message + "). Try again in a moment.";
+    tk.saving = false; tk.note = "Couldn't save (" + e.message + "). Open it and try again.";
+    if (here()) { recBtns(); $("recNote").textContent = "Couldn't save the take (" + e.message + "). It's still kept in this browser; try again in a moment."; }
+    showUnsaved();
   }
-};
-$("recCalibrate").onclick = async () => {
-  if (rec.state === "recording") return;
-  try { await openInput(); } catch (e) { $("calNote").textContent = "Microphone access is needed to measure latency."; return; }
-  $("recCalibrate").disabled = true; $("calNote").textContent = "Measuring… (3 clicks)";
-  const sr = ctx.sampleRate, results = [];
-  for (let k = 0; k < 3; k++) {
-    const chunks = [], cap = capture(c => chunks.push(c)), tc = ctx.currentTime + 0.5;
-    const b = ctx.createBuffer(1, Math.round(sr * 0.02), sr), d = b.getChannelData(0); for (let j = 0; j < d.length; j++) d[j] = (j % 2 ? 1 : -1) * 0.9 * Math.exp(-j / (sr * 0.004));
-    const n = ctx.createBufferSource(); n.buffer = b; n.connect(out); n.start(tc);
-    await new Promise(r => setTimeout(r, 1300)); cap.stop(); await new Promise(r => setTimeout(r, 250));
-    const sig = assemble(chunks, (tc - 0.2) * sr, (tc + 0.6) * sr);
-    let noise = 0; for (let j = 0; j < 0.15 * sr; j++) noise = Math.max(noise, Math.abs(sig[j]));
-    const th = Math.max(0.02, noise * 4); let hit = -1;
-    for (let j = Math.floor(0.2 * sr); j < sig.length; j++) if (Math.abs(sig[j]) > th) { hit = j; break; }
-    if (hit > 0) results.push((hit - 0.2 * sr) / sr * 1000);
-  }
-  $("recCalibrate").disabled = false;
-  if (results.length < 2) { $("calNote").textContent = "Couldn't hear the clicks. Turn your speakers up (not headphones) and try again, or enter a value by hand."; return; }
-  results.sort((a, b) => a - b); const ms = Math.round(results[Math.floor(results.length / 2)]);
-  $("recLatency").value = ms; store.set("mp_lat", String(ms)); $("calNote").textContent = "Measured " + ms + " ms. Saved for this device.";
 };
 
 // ---------------- guitar-synth MIDI (for synth players) ----------------
@@ -2669,13 +2781,13 @@ function setMidiShown(on, scroll) {
   if (on) { midiRendered = ""; midiRender(); if (scroll) $("midiPanel").scrollIntoView({ behavior: "smooth", block: "nearest" }); }
   else if (M.playing) midiStop(true);
 }
-if (store.get("mp_midi") === "1") { $("midiPanel").hidden = false; $("recArea").hidden = false; $("recToggle").setAttribute("aria-pressed", "true"); markRec("midi"); }
+// The MIDI panel has no button since 30 Dec 2026 (nothing records MIDI); it's kept for when MIDI playback is wanted: setMidiShown(true).
 window.addEventListener("resize", () => { clearTimeout(M.rz); M.rz = setTimeout(() => { if (M.lanesData) { MTRACKS.filter(tr => !tr.audio && !tr.take).forEach(tr => drawLane(M.lanes[tr.id], tr, M.lanesData)); drawSynth(); drawBand(); } }, 200); });
 
 // While the recording strip is open the running order shrinks to a short strip, so Record is in view.
 function syncRecMode() {
   const on = !$("recArea").hidden, was = document.body.classList.contains("recmode");
-  document.body.classList.toggle("recmode", on);
+  document.body.classList.toggle("recmode", on); if (on !== was) { npTag(); setStatus(); }
   if (on && !was) { takesOpen = -1; renderSongs(); requestAnimationFrame(() => { roToCurrent(); $("recArea").scrollIntoView({ behavior: "smooth", block: "nearest" }); }); }
   else if (!on && was) renderSongs();
 }
@@ -2782,14 +2894,14 @@ function auRecord(role, a, i) {
   plId = ""; what = "song"; mix = "bandvox"; through = false; dialogueOn = false;
   document.body.classList.add("arec"); document.body.classList.remove("listen");
   select(i);
-  rec.gm = "songloop"; rec.limit = 0;
+  rec.gm = "songloop";
   openRecorder(kind);
   $("recPrivacy").value = "private"; $("recSave").textContent = "Send take";
   $("auBarRole").textContent = (role === "Guitar" ? "Lead guitar" : role) + " · " + SONGS[i].title;
   window.scrollTo(0, 0);
 }
 $("auBarBack").onclick = () => {
-  if (rec.state === "recording") return;
+  if (recBusy()) return;
   if (rec.state === "review" && !confirm("Leave without sending this take?")) return;
   if (rec.state === "review") $("recDiscard").click();
   stopEverything(); ui(); showRecArea(false); AUD = null; $("recSave").textContent = "Save take";
@@ -3074,7 +3186,7 @@ function hWords() {
   if (box && el) box.scrollTop = Math.max(0, el.offsetTop - box.clientHeight / 3);
 }
 function goHome() {
-  if (rec.state === "recording") return;
+  if (recBusy()) return; setAside();
   stopEverything(); LISTEN = false; hFromHome = false;
   through = true; $("through").setAttribute("aria-pressed", "true");
   document.body.classList.remove("listen"); document.body.classList.add("landing");
@@ -3124,7 +3236,7 @@ $("hRename").onclick = () => {
   p.name = name.trim().slice(0, 40); savePL(p); renderPlaylists();
 };
 $("hWork").onclick = () => {
-  if (!canSave()) return hLogin("The Work area (recording, takes, MIDI, lyrics and comments) needs a login.");
+  if (!canSave()) return hLogin("The Work area (recording, takes, lyrics and comments) needs a login.");
   const c = cur; stopEverything(); LISTEN = false;
   document.body.classList.remove("landing", "listen");
   renderPlaylists(); select(c); renderSongs(); showRunningOrder(true);

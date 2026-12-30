@@ -83,3 +83,15 @@ select, input, textarea { border-color:#000; }
 #what button { font-weight:400; }
 label.f, label.f select, label.f input { min-width:0; width:100%; }
 .signbox label.f { width:auto; }
+
+/* the song in use, unmistakable: a black band over the work area (red while recording) and a black row in the song list */
+.nphead { background:#000; color:#fff; margin:-8px -12px 2px; padding:8px 12px; }
+.nptitle { flex-wrap:wrap; } .nptitle h2 { color:#fff; font-size:26px; } .nphead .nptitle .eyebrow, .nphead #npInfo, .nphead #npInfo b { color:#fff; }
+#npTag { font-size:14px; white-space:nowrap; }
+body.isrec .nphead { background:var(--rec); } body.isrec #npTag { font-size:20px; }
+body.isrec .np { border-color:var(--rec); }
+.song.cur { background:#000; } .song.cur .name, .song.cur .num, .song.cur .sub { color:#fff; } .song.cur .name { font-weight:700; }
+body.recmode .song:not(.cur) .name { font-weight:400; color:#666; } body.recmode .song.cur .name { font-size:18px; }
+body.isrec .song.cur { background:var(--rec); }
+/* clear of the work area, which stays at the top of the window */
+#recArea, #takesPanel, #acctPanel { scroll-margin-top:270px; }
