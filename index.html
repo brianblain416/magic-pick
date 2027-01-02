@@ -521,16 +521,11 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
         <button data-hact="1" aria-pressed="true">Act 1</button>
         <button data-hact="2" aria-pressed="false">Act 2</button>
       </div>
-      <span class="hgrp">
-        <button id="hPrev" title="Previous song">Previous</button>
-        <button id="hPlay" class="primary">Play</button>
-        <button id="hNext" title="Next song">Next</button>
-      </span>
       <span class="hgrp hpl">
-        <select id="hPl" aria-label="Playlist"></select>
+        <select id="hPl" aria-label="Playlist" title="Playlist"></select>
         <button id="hNew" title="Start a new playlist of your own from the boxes ticked now">New</button>
         <button id="hRename" title="Rename your playlist">Rename</button>
-        <button id="hSave" class="primary" disabled title="Save the boxes ticked below as your playlist">Save</button>
+        <button id="hSave" disabled title="Save the boxes ticked below as your playlist">Save</button>
       </span>
       <span class="hgrp hend">
         <button id="hWork" title="Recording, takes, lyrics and comments (for subscribers)">Work area</button>
@@ -538,7 +533,9 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
       </span>
       <div class="hprog" aria-hidden="true"><i id="hFill"></i></div>
     </nav>
-    <p class="note" id="hNote"></p>
+    <p class="note" id="hNote" role="status"></p>
+    <!-- the play buttons: they sit in the list, in the row of the song they play (hPlace) -->
+    <div id="hCtlHome" hidden><span id="hCtl"><button id="hPrev" title="Previous song" aria-label="Previous song"><svg class="" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 2h2v12H2zM14 2v12L5 8z"/></svg></button><button id="hPlay" class="primary" title="Play" aria-label="Play"><svg class="icPlay" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 1.5v13L14 8z"/></svg><svg class="icPause" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg></button><button id="hNext" title="Next song" aria-label="Next song"><svg class="" viewBox="0 0 16 16" aria-hidden="true"><path d="M12 2h2v12h-2zM2 2v12l9-6z"/></svg></button></span></div>
     <div class="hwrap">
       <table class="hgrid" id="hGrid">
         <thead><tr id="hHead"></tr></thead>
@@ -3082,6 +3079,7 @@ function hGrid() {
     cb.onchange = () => hSetAll(k, cb.checked);
     lab.append(mk("span", "hl", label), mk("span", "hs", HSHORT[k]), cb); th.append(lab); head.append(th);
   });
+  $("hCtlHome").append($("hCtl"));   // kept safe while the rows are redrawn
   body.replaceChildren(...rows.map(({ s, i, o, en }) => {
     const tr = mk("tr", i === cur ? "cur" : ""), td = mk("td", "hsong"), b = mk("button");
     b.append(mk("span", "n", s.n), s.title); b.title = "Play from " + s.title; b.onclick = () => start(i, "before", 0);
@@ -3105,6 +3103,7 @@ function hGrid() {
     });
     return tr;
   }));
+  hPlace();
   if (fa) { const el = Array.from(head.closest("table").querySelectorAll("[aria-label]")).find(x => x.getAttribute("aria-label") === fa); if (el) el.focus(); }   // keep keyboard focus through the redraw
 }
 function hPut(i, k, v) { const sk = key(act, SONGS[i].n); hOpts[sk] = Object.assign(hOpt(i), { [k]: v }); }
@@ -3124,10 +3123,21 @@ function hReplay(k) {
 }
 function hUI() {
   if (!$("hPlay") || !SONGS || !SONGS[cur]) return;
-  $("hPlay").textContent = $("play").textContent;
+  const pl = $("play").textContent, s = SONGS[cur];   // Play or Pause
+  $("hPlay").classList.toggle("on", pl === "Pause"); $("hPlay").setAttribute("aria-label", pl + ", " + s.title); $("hPlay").title = pl + " " + s.title;
   $("hPrev").disabled = $("prev").disabled; $("hNext").disabled = $("next").disabled;
   document.querySelectorAll("#hAct [data-hact]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.hact === act)));
   document.querySelectorAll("#hRows tr:not(.hlyr)").forEach((tr, i) => tr.classList.toggle("cur", i === cur));
+  hPlace();
+}
+// the play buttons go in the current song's row, after its title
+function hPlace() {
+  const c = $("hCtl"), td = document.querySelector("#hRows tr.cur .hsong"); if (!c || !td || c.parentNode === td) return;
+  const f = c.contains(document.activeElement) ? document.activeElement : null;
+  const moved = !!c.closest("#hRows");   // to another song, not just a redraw
+  td.insertBefore(c, td.querySelector("small"));
+  if (moved && home()) td.parentNode.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  if (f) (f.disabled ? $("hPlay") : f).focus({ preventScroll: true });
 }
 function hTick() {
   if (!home()) return;
