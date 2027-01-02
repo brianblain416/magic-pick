@@ -521,6 +521,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
         <button data-hact="1" aria-pressed="true">Act 1</button>
         <button data-hact="2" aria-pressed="false">Act 2</button>
       </div>
+      <label class="voxctl" title="How loud the guide voices are, sung and spoken. Double-click for normal.">Voices <input type="range" aria-label="Guide voice volume"><output></output></label>
       <span class="hgrp hpl">
         <select id="hPl" aria-label="Playlist" title="Playlist"></select>
         <button id="hNew" title="Start a new playlist of your own from the boxes ticked now">New</button>
@@ -682,6 +683,7 @@ if (document.body.classList.contains("landing") && !/[?&](play|signin)\b/.test(l
         <button data-mix="band" aria-pressed="false">Band</button>
         <button data-mix="bandvox" aria-pressed="true">Band+Vox</button>
       </div>
+      <label class="voxctl" title="How loud the guide voices are, sung and spoken. Double-click for normal.">Voices <input type="range" aria-label="Guide voice volume"><output></output></label>
       <button id="through" class="toggle" aria-pressed="true" title="Play every song in the act">Play All</button>
     </div>
     <div class="bar" id="bar" role="slider" tabindex="0" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span class="soloZone" id="soloZone" hidden></span><i id="fill"></i></div>
@@ -866,6 +868,7 @@ function songFiles(i) {
   if (whatOf(i) === "none") return [];
   const p = makePlan(i), m = p.vocals.length ? "band" : mixOf(i), f = [[songFile(i, m), SONGS[i].dur]];
   if (hasHead(i)) f.unshift([headFile(i, m), HEAD_SECS]);
+  if (m === "bandvox" && voxAmt() !== 1) f.push(hasHead(i) ? [headFile(i, "band"), HEAD_SECS] : [songFile(i, "band"), SONGS[i].dur]);
   if (p.loopOn) f.push([loopFile(i), SONGS[i].loopDur]);
   return f;
 }
@@ -916,6 +919,50 @@ function src(buf, when, offset, loop, gain) {
   n.start(Math.max(when, ctx.currentTime), Math.max(0, offset || 0)); sources.push(n); return n;
 }
 function stopAll() { sources.forEach(s => { try { s.onended = null; s.stop(); } catch (e) {} try { s.disconnect(); } catch (e) {} }); sources = []; }
+// ---- Voices slider: the guide voices, sung and spoken, louder or quieter than they come (dB; the lowest step is off) ----
+// Band+Vox minus Band is exactly the voice, so both files play together, sample for sample: Band+Vox at v and Band at
+// (1 - v) leaves the band as it was and the voice at v. The Band file is only fetched once the slider is moved.
+const VOX_MIN = -12, VOX_MAX = 8;
+let voxDb = (() => { const d = parseFloat(store.get("mp_voxdb")); return d >= VOX_MIN && d <= VOX_MAX ? d : 0; })();
+const voxAmt = () => LISTEN || AUD ? 1 : voxDb <= VOX_MIN ? 0 : Math.pow(10, voxDb / 20);
+const voxTrim = () => LISTEN || AUD || voxDb <= 0 ? 1 : Math.pow(10, -voxDb / 80);   // a little off the whole mix when raised, so peaks don't distort
+// song: {v: the song's node, b: the Band node beside it, mix: "band" or "bandvox"}; speech: a spoken line's node
+let voxSongs = [];
+function voxApply(now) {
+  const g = (n, v) => { if (!n || !n._g) return; if (now) n._g.gain.value = v; else n._g.gain.setTargetAtTime(v, ctx.currentTime, 0.03); };
+  const a = voxAmt(), t = voxTrim();
+  voxSongs.forEach(p => { const k = p.mix === "bandvox" && p.b ? a : 1; g(p.v, k * t); g(p.b, (1 - k) * t); });
+  sources.forEach(n => { if (n._say) g(n, n._say * a * t); });
+}
+function songSrc(buf, band, m, when, offset) {
+  const p = { mix: m, v: src(buf, when, offset, false, 1), b: band ? src(band, when, offset, false, 0) : null };
+  voxSongs = voxSongs.filter(x => sources.includes(x.v)); voxSongs.push(p); voxApply(true); return p;
+}
+function saySrc(buf, when, offset, gain) { const n = src(buf, when, offset, false, 0); n._say = gain || 1; voxApply(true); return n; }
+// the Band file to go with a Band+Vox one, if the slider has been moved (null: the voice stays as it comes)
+const voxBand = (i, m, head) => m === "bandvox" && voxAmt() !== 1
+  ? (head ? load(headFile(i, "band"), HEAD_SECS) : load(songFile(i, "band"), SONGS[i].dur)).catch(() => null) : Promise.resolve(null);
+// moved while a song plays without its Band file: fetch it and start it in step
+async function voxJoin() {
+  const p = plan, my = run, sp = p && p.song;
+  if (!sp || !playing || phase !== "song" || sp.b || sp.joining || sp.mix !== "bandvox" || voxAmt() === 1) return;
+  sp.joining = true;
+  const b = await voxBand(p.i, "bandvox", sp.head);
+  sp.joining = false;
+  if (my !== run || p.song !== sp || !b) { if (my === run && p.song !== sp) voxJoin(); return; }
+  const sr = ctx.sampleRate, off = Math.round((ctx.currentTime + 0.05 - p.start) * sr) / sr;
+  if (off < b.duration) { sp.b = src(b, p.start + off, off, false, 0); setTimeout(() => voxApply(), 70); }   // in step first, then the levels move
+}
+function setVox(d) {
+  voxDb = Math.max(VOX_MIN, Math.min(VOX_MAX, Math.round(d))); store.set("mp_voxdb", String(voxDb)); voxUI();
+  if (ctx) { voxApply(); voxJoin(); }
+}
+function voxUI() {
+  const t = voxDb <= VOX_MIN ? "off" : voxDb ? (voxDb > 0 ? "+" : "−") + Math.abs(voxDb) + " dB" : "normal";
+  document.querySelectorAll(".voxctl").forEach(l => { const e = l.querySelector("input"); e.value = voxDb; e.setAttribute("aria-valuetext", t); l.querySelector("output").textContent = voxDb ? t : ""; });
+}
+document.querySelectorAll(".voxctl input").forEach(e => { e.min = VOX_MIN; e.max = VOX_MAX; e.step = 1; e.oninput = () => setVox(+e.value); e.ondblclick = () => setVox(0); });
+
 // a singer's or guitarist's take, at the volume set in the playlist (the slider can move it while it plays)
 function takeSrc(t, buf, when, offset, loop) { const n = src(buf, when, offset, loop, takeGain(takeVol(t))); n._take = t.id; return n; }
 function makeClick(accent) {
@@ -1590,8 +1637,9 @@ function advance(my) {
 async function playSong(i, pos, my) {
   audio(); await ctx.resume();
   const p = makePlan(i), vts = p.vocals, m = vts.length ? "band" : mixOf(i);
+  pos = Math.round(pos * ctx.sampleRate) / ctx.sampleRate;   // whole samples, so the Voices slider's two files cancel cleanly
   setStatus("Loading " + SONGS[i].title + "…");
-  let song, loopB, takeBs, vocBs, durB = [];
+  let song, bandB, loopB, takeBs, vocBs, durB = [];
   const dAt = dlgOn(i) && dlgAud(i).duringAt;
   // lines that run past the end of the song: the band vamps on the Loop until they finish
   if (dAt && !p.forever) {
@@ -1603,8 +1651,9 @@ async function playSong(i, pos, my) {
   }
   const full = songFile(i, m), useHead = hasHead(i) && pos < HEAD_SECS - 10 && !isReady(full);
   try {
-    [song, loopB, takeBs, vocBs, durB] = await Promise.all([
+    [song, bandB, loopB, takeBs, vocBs, durB] = await Promise.all([
       useHead ? load(headFile(i, m), HEAD_SECS).catch(() => load(full, SONGS[i].dur)) : load(full, SONGS[i].dur),
+      voxBand(i, m, useHead),
       p.loopOn ? load(loopFile(i), SONGS[i].loopDur) : null,
       Promise.all(p.takes.map(g => loadTake(g.t))),
       Promise.all(vts.map(loadTake)),
@@ -1613,8 +1662,9 @@ async function playSong(i, pos, my) {
   if (my !== run) return;
   showLyrics();
   const t0 = ctx.currentTime + 0.08, st = t0 - pos;
-  const head = song.duration < SONGS[i].dur - 1 && pos < p.dur ? src(song, t0, pos) : null;
-  if (!head && pos < p.dur) src(song, t0, pos);
+  if (pos < p.dur) p.song = songSrc(song, bandB, m, t0, pos);
+  const head = p.song && song.duration < SONGS[i].dur - 1 ? p.song : null;
+  if (head) head.head = true;
   if (pos < p.dur) vocBs.forEach((b, j) => { const o = pos + (vts[j].offset || 0); if (o < b.duration) takeSrc(vts[j], b, t0, o).stop(st + p.dur + 0.5); });
   const into = Math.max(0, pos - p.loopAt), at = Math.max(st + p.loopAt, t0);
   if (p.loopOn && (p.forever || pos < p.end)) { const l = src(loopB, at, into % SONGS[i].loopDur, true); if (!p.forever) l.stop(st + p.end); }
@@ -1628,25 +1678,26 @@ async function playSong(i, pos, my) {
   p.dl = [];
   if (dAt) dAt.forEach((at, k) => {
     const b = durB[k], x = SONGS[i].dlg.during[k]; if (!b || !x) return;
-    if (at + b.duration > pos) src(b, st + at, Math.max(0, pos - at));
+    if (at + b.duration > pos) saySrc(b, st + at, Math.max(0, pos - at));
     p.dl.push({ at, end: at + b.duration - 0.3, txt: x[0] + ": " + x[2], who: x[0], dir: x[1] || "", text: x[2] });
   });
   if (!p.loopOn && p.dl.length) p.end = Math.max(p.end, p.dl[p.dl.length - 1].end + 0.5);
   plan = Object.assign(p, { start: st }); playing = true; phase = "song"; ui(); setStatus("");
   const endTimer = () => { clearTimeout(timer); if (!p.forever) timer = setTimeout(() => { if (my === run) start(i, "after", 0); }, Math.max(0, (st + p.end - ctx.currentTime) * 1000) + 30); };
-  endTimer();
+  endTimer(); voxJoin();
   if (head) {
     // the full file takes over from the head; if the head is about to run out first, everything waits for it
     let swapped = false;
     const watch = setTimeout(() => {
       if (my !== run || swapped) return;
       headStall = true; clearTimeout(timer); ctx.suspend(); setStatus("Loading the rest of " + SONGS[i].title + "…");
-    }, Math.max(0, (st + head.buffer.duration - 0.3 - ctx.currentTime) * 1000));
-    load(full, SONGS[i].dur).then(buf => {
+    }, Math.max(0, (st + song.duration - 0.3 - ctx.currentTime) * 1000));
+    load(full, SONGS[i].dur).then(async buf => {
+      const band = await voxBand(i, m, false);
       if (my !== run) return;
       swapped = true; clearTimeout(watch);
-      const x = ctx.currentTime + 0.05;
-      src(buf, x, x - st); head.stop(x);
+      const off = Math.round((ctx.currentTime + 0.05 - st) * ctx.sampleRate) / ctx.sampleRate, x = st + off;
+      p.song = songSrc(buf, band, m, x, off); head.v.stop(x); if (head.b) head.b.stop(x); voxJoin();
       if (headStall) { headStall = false; ctx.resume(); setStatus(""); endTimer(); }
     }, () => { if (my === run && headStall) setStatus("Couldn't load the rest of " + SONGS[i].title + ". Check your connection and press Play again."); });
   }
@@ -1667,13 +1718,13 @@ async function playDialogue(i, which, k, my) {
     const b = await bufs[dlg.k]; if (my !== run) return;
     markDialogue(); let d = lineSecs(lines[dlg.k]);
     const L = lines[dlg.k], A = dlgAud(i), now = ctx.currentTime + 0.03;
-    if (b) { src(b, now, 0); d = b.duration + 0.1; }   // files carry 0.35 s of room tail
+    if (b) { saySrc(b, now, 0); d = b.duration + 0.1; }   // files carry 0.35 s of room tail
     // the Act 2 opening fight: the next line can cut in before this one ends, and some lines come back underneath
     if (b && L.part === "before" && A.beforeNext && A.beforeNext[L.idx] != null) d = A.beforeNext[L.idx];
     if (L.part === "before" && A.beforeEcho) for (const [again, under, off, db] of A.beforeEcho) {
       if (under - 1 !== L.idx) continue;
       const k2 = lines.findIndex(x => x.part === "before" && x.idx === again - 1), b2 = k2 >= 0 && await bufs[k2];
-      if (b2 && my === run) src(b2, now + off, 0, false, Math.pow(10, db / 20));
+      if (b2 && my === run) saySrc(b2, now + off, 0, Math.pow(10, db / 20));
     }
     dlg.until = performance.now() + d * 1000; dlg.len = d;
     timer = setTimeout(() => { dlg.k++; step(); }, d * 1000);
@@ -2366,21 +2417,21 @@ $("recGo").onclick = async () => {
 async function recordNow() {
   const i = cur, s = SONGS[i];
   rec.i = i; rec.act = act; rec.chunks = []; rec.take = null;
-  let bed, along;
+  let bed, along, songBand = null; const gmix = liveTakes(i, "vocal").length ? "band" : mix;
   const gm = rec.kind === "solo" ? rec.gm : null, full = gm === "song" || gm === "songloop"; let song = null; rec.full = full; rec.gmAt = gm;
   rec.limit = gm && gm !== "song" && !AUD ? loopN(i) : 0;
   rec.keep = Math.max(1, Math.min(rec.limit || SOLO_PASSES, Math.floor((TAKE_MAX - (full ? s.dur : 0)) / s.loopDur)));
   try {
     bed = rec.kind !== "solo" ? await load(songFile(i, AUD ? "bandvox" : "band"), s.dur) : await load(loopFile(i), s.loopDur);
-    if (full) song = await load(songFile(i, liveTakes(i, "vocal").length ? "band" : mix), s.dur);
+    if (full) { song = await load(songFile(i, gmix), s.dur); songBand = await voxBand(i, gmix, false); }
     along = await alongBufs(i);
   } catch (e) { throw new Error("couldn't load the backing track, check your connection"); }
   const spb = 60 / s.bpm, bar = spb * s.meter, t0 = ctx.currentTime + 0.4;
   rec.cap = capture(c => { rec.chunks.push(c); meterFrom(rec.chunks); if (rec.kind === "solo" && rec.chunks.length % 32 === 0) pruneLoopChunks(s.loopDur); });
   if (rec.kind !== "solo") { rec.t0 = t0; src(bed, t0, 0); rec.autoStop = setTimeout(stopRecording, (s.dur + 0.6) * 1000); }
-  else if (gm === "song") { rec.t0 = t0; rec.loopT = Infinity; src(song, t0, 0); rec.autoStop = setTimeout(stopRecording, (s.dur + 0.6) * 1000); }
+  else if (gm === "song") { rec.t0 = t0; rec.loopT = Infinity; songSrc(song, songBand, gmix, t0, 0); rec.autoStop = setTimeout(stopRecording, (s.dur + 0.6) * 1000); }
   else if (full) {   // the song, then the Loop straight on until Stop (as it plays back)
-    rec.t0 = t0; src(song, t0, 0);
+    rec.t0 = t0; songSrc(song, songBand, gmix, t0, 0);
     rec.loopT = t0 + s.dur; src(bed, rec.loopT, 0, true);
   }
   else { for (let k = 0; k < 2 * s.meter; k++) src(makeClick(k % s.meter === 0), t0 + k * spb, 0); rec.t0 = t0 + 2 * bar; rec.loopT = rec.t0; src(bed, rec.t0, 0, true); }
@@ -2462,12 +2513,13 @@ $("recListen").onclick = async () => {
   if (!rec.take || recBusy()) return; const s = ACTS[rec.act].songs[rec.i];
   if ($("recListen").textContent === "Stop") return stopListen();
   stopEverything(); ui(); if (cur !== rec.i || act !== rec.act) { const tk = rec.take; await openUnsaved(tk); if (rec.take !== tk) return; }
+  if (rec.kind === "solo" && rec.gmAt !== "loop") await voxBand(rec.i, mix, false);   // in the cache before the clock is read
   const t0 = ctx.currentTime + 0.1;
   const along = await alongBufs(rec.i), gmix = along.some(x => x.t.kind === "vocal") ? "band" : mix;
-  if (rec.kind !== "solo" || rec.gmAt === "song") { src(await load(songFile(rec.i, rec.kind === "solo" ? gmix : "band"), s.dur), t0, 0); playAlong(rec.i, along, t0, null); }
+  if (rec.kind !== "solo" || rec.gmAt === "song") { const m = rec.kind === "solo" ? gmix : "band", b = await load(songFile(rec.i, m), s.dur); songSrc(b, await voxBand(rec.i, m, false), m, t0, 0); playAlong(rec.i, along, t0, null); }
   else if (rec.full) {
     const loopAt = s.dur, passes = Math.max(1, Math.round((rec.take.dur - loopAt) / s.loopDur));
-    src(await load(songFile(rec.i, gmix), s.dur), t0, 0);
+    const sb = await load(songFile(rec.i, gmix), s.dur); songSrc(sb, await voxBand(rec.i, gmix, false), gmix, t0, 0);
     const l = src(await load(loopFile(rec.i), s.loopDur), t0 + loopAt, 0, true); l.stop(t0 + loopAt + passes * s.loopDur);
     const k0 = sources.length; playAlong(rec.i, along, t0, t0 + loopAt); sources.slice(k0).forEach(n => { try { n.stop(t0 + loopAt + passes * s.loopDur); } catch (e) {} });
   }
@@ -3275,7 +3327,7 @@ function enterListen(withDlg, go) {
 }
 hLoad();
 
-renderAct(); syncRecMode(); if (PL_LOCAL) mergePlaylists(undefined); renderPlaylists(); renderWho(); setStatus("Press Play. Songs load as you reach them.");
+voxUI(); renderAct(); syncRecMode(); if (PL_LOCAL) mergePlaylists(undefined); renderPlaylists(); renderWho(); setStatus("Press Play. Songs load as you reach them.");
 if (AUD_Q == null && /[?&]listen\b/.test(location.search)) enterListen(true, false);
 // Auditions open straight away for someone signed in on this device last time; the server's answer then
 // confirms who they are (and brings their sent takes), or sends them to sign in.
